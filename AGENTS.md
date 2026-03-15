@@ -31,3 +31,18 @@
 - **報酬分配** — 正当投票者・提案提出者へのトークン配分
 
 詳細は [01-requirements.md](docs/agents/01-requirements.md) の用語集を参照してください。
+
+---
+
+## コミットメッセージ
+
+**コミットする際は [CONVENTIONAL_COMMIT.md](CONVENTIONAL_COMMIT.md) の規約に従うこと。**
+
+- 形式: `<type>(<scope>): <subject>`（subject は 50 文字未満）
+- type: `feat` | `fix` | `docs` | `style` | `refactor` | `test` | `chore`
+- scope: 変更の影響範囲（例: `cli`, `api`, サービス名など）
+- 必要に応じて body / footer を追加する
+
+例: `feat(proposal-service): add POST /api/v1/proposals`
+
+
