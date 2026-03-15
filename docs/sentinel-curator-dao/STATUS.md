@@ -12,7 +12,9 @@
 |------|------|
 | **Phase 1** | ✅ 完了 |
 | **Phase 2** | ✅ 完了（スキーマ・マイグレーション済み） |
-| **Phase 3 以降** | ⬜ 未着手 |
+| **Phase 3** | ✅ 完了 |
+| **Phase 4** | ✅ 完了（Sentinel コントラクト実装・テスト・デプロイスクリプト作成済み） |
+| **Phase 5 以降** | ⬜ 未着手 |
 
 ---
 
@@ -24,7 +26,7 @@
 | 1.2 バックエンド | ✅ | `backend/`: Express + express.json + CORS、`/health`、`/api` ルートマウント。PORT デフォルト 4000。.env.example あり。**API 実装は Phase 3** |
 | 1.3 フロントエンド | ✅ | `search-ui/`: 共通レイアウト・Nav（検索・提案・投票・ダッシュボードへのリンク）。プレースホルダーページあり |
 | 1.4 データベース | ✅ | `compose.yaml` で PostgreSQL。**Prisma は search-ui にあり**、マイグレーション `20260315084606_init` で全テーブル作成済み |
-| 1.5 スマートコントラクト | ✅ | `contract/`: foundry.toml に solc 0.8.19、optimizer、Sepolia RPC。.env.example、Deploy.s.sol 追加。Sentinel コントラクト本体は Phase 4 |
+| 1.5 スマートコントラクト | ✅ | `contract/`: foundry.toml に solc 0.8.19、optimizer、Sepolia RPC。.env.example、Deploy.s.sol 追加。Phase 4 で SentinelCurator コントラクト本体を実装 |
 
 ---
 
@@ -43,8 +45,8 @@
 
 ## Phase 3 以降
 
-- **Phase 3**: バックエンドに API なし。提案・プロファイリング・投票・検索・報酬のエンドポイントは未実装。
-- **Phase 4**: Sentinel Curator 用 Solidity コントラクト未実装（submitProposal, recordVote 等なし）。
+- **Phase 3**: バックエンド API（提案・プロファイリング・投票・検索・報酬）は実装済み。
+- **Phase 4**: `contract/src/SentinelCurator.sol` で Proposal/Vote/RewardDistribution struct、submitProposal/recordVote/finalizeClassification/distributeRewards 等を実装し、テストと Deploy スクリプトも作成済み（Sepolia への実デプロイとアドレス記録は今後）。
 - **Phase 5**: 検索ページ・提案フォーム・投票 UI・ダッシュボード・ウォレット統合は未実装。
 - **Phase 6〜10**: 未着手。
 
@@ -56,7 +58,7 @@
 judgementchain/
 ├── backend/          # Express + TS、/health あり。API ルート未実装
 ├── search-ui/        # Next.js + Prisma、全テーブル定義・マイグレーション済み
-├── contract/         # Foundry、Counter.sol のみ（Sentinel コントラクトなし）
+├── contract/         # Foundry、Counter.sol + SentinelCurator.sol（Sentinel コントラクト実装済み）
 ├── compose.yaml      # postgres のみ
 ├── docs/sentinel-curator-dao/
 ├── .kiro/specs/sentinel-curator-dao/
