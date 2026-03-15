@@ -1,0 +1,83 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Proposal {
+  id String @id @default(uuid())
+  blockchainId String @unique
+  url String @unique
+  submitterAddress String
+  stakingAmount BigInt
+  status String
+  classification String?
+  submittedAt DateTime
+  finalizedAt DateTime?
+  riskScore Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([url])
+}
+
+model Vote {
+  id String @id @default(uuid())
+  blockchainId String @unique
+  proposalId String
+  voterAddress String
+  vote String
+  votedAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([proposalId])
+}
+
+model Whitelist {
+  id String @id @default(uuid())
+  url String @unique
+  domain String
+  classificationDate DateTime
+  trustScore Int
+  voteCount Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([domain])
+}
+
+model Blacklist {
+  id String @id @default(uuid())
+  url String @unique
+  domain String
+  classificationDate DateTime
+  trustScore Int
+  voteCount Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([domain])
+}
+
+model RewardDistribution {
+  id String @id @default(uuid())
+  proposalId String
+  recipientAddress String
+  rewardAmount BigInt
+  rewardType String
+  distributedAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([proposalId])
+}
