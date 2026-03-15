@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Redis from 'ioredis';
+import { REDIS_CLIENT } from '../redis/redis.module';
 import {
   SEARCH_WHITELIST_INDEX,
   SEARCH_WHITELIST_METADATA_PREFIX,
@@ -13,16 +14,6 @@ import type {
   SearchResultItemDto,
   BlacklistWarningResponseDto,
 } from './dto/search-result.dto';
-
-const REDIS_PROVIDER = 'REDIS_CLIENT';
-
-export const RedisProvider = {
-  provide: REDIS_PROVIDER,
-  useFactory: (): Redis => {
-    const url = process.env.REDIS_URL ?? 'redis://localhost:6379';
-    return new Redis(url);
-  },
-};
 
 function parseNum(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
@@ -60,7 +51,7 @@ function matchesDomain(domain: string, filter?: string): boolean {
 
 @Injectable()
 export class SearchService {
-  constructor(@Inject(REDIS_PROVIDER) private readonly redis: Redis) {}
+  constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
   async search(query: SearchQueryDto): Promise<SearchResponseDto> {
     const start = Date.now();
