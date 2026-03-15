@@ -1,0 +1,14 @@
+# Kong 3.x declarative config (DB-less)
+# 検索API・提案API を proposal-service にプロキシ
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: proposal-service
+    url: http://host.docker.internal:3000
+    routes:
+      - name: api-v1
+        paths:
+          - /api/v1
+        strip_path: false
+        preserve_host: false

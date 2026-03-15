@@ -17,10 +17,12 @@ services:
     image: kong:3.9
     environment:
       KONG_DATABASE: "off"
-      KONG_DECLARETIVE_CONFIG: /etc/kong/kong.yml
+      KONG_DECLARATIVE_CONFIG: /declarative/kong.yml
     ports: ["8000:8000", "8443:8443"]
     volumes:
-      - ./kong.yml:/etc/kong/kong.yml
+      - ./kong.yml:/declarative/kong.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     
   airflow:
     image: apache/airflow:2.11.2
