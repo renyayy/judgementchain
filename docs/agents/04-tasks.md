@@ -64,7 +64,7 @@
 | S3 | **提案提出**: `POST /api/v1/proposals` を実装する（URL, staking_amount, metadata）。最小ステーキング検証、一意ID・タイムスタンプ、状態「AI分析待機中」 | ✅ | 要件2、02-design 提案管理 |
 | S4 | `GET /api/v1/proposals/:id` で提案詳細（ステータス、プロファイリングレポート参照、投票ラウンド情報）を返す | ✅ | 02-design |
 | S5 | 提案のステートマシン（awaiting_ai_analysis → voting_ready → voting_active → consensus_reached）を実装する | ⬜ | 02-design ステートマシン |
-| S6 | **投票 API**: `POST /api/v1/votes` と `GET /api/v1/proposals/:id/votes` を実装する（投票記録・分布・コンセンサス表示） | ⬜ | 要件4, 9、02-design 投票エンジン |
+| S6 | **投票 API**: `POST /api/v1/votes` と `GET /api/v1/proposals/:id/votes` を実装する（投票記録・分布・コンセンサス表示） | ✅ | 要件4, 9、02-design 投票エンジン |
 | S7 | コンセンサス計算（ホワイトリスト >50%、ブラックリスト >66%、結論不可）を実装する | ⬜ | 02-design コンセンサスルール、要件15 |
 | S8 | **報酬計算**: `GET /api/v1/proposals/:id/rewards` を実装する（正投票者の基本報酬、Phase 1 では異端の強みは簡易 or スキップ可） | ⬜ | 要件5、02-design 報酬分配 |
 | S9 | PostgreSQL スキーマを 02-design に合わせて導入する（proposals, votes, profiling_reports, rewards, whitelist, blacklist, audit_logs, curator_metrics） | ✅ | 02-design データベーススキーマ |
