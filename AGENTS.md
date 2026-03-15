@@ -7,7 +7,7 @@ Kiro-style Spec Driven Development implementation on AI-DLC (AI Development Life
 ### Paths
 - Steering: `.kiro/steering/`
 - Specs: `.kiro/specs/`
-- Commands: `.cursor/commands/`
+- Commands: `.cursor/commands/` (e.g. `status-check.md` → `/status-check`)
 - Task docs: `docs/` (detailed task breakdowns, e.g. `docs/sentinel-curator-dao/`)
 
 ### Steering vs Specification
@@ -96,6 +96,7 @@ When implementing features or making code changes:
 
 ### Phase 2: Progress Tracking
 - `/kiro:spec-status [feature]` - Check progress and phase alignment
+- `/status-check` - Verify implementation status (backend, frontend, DB, contract), then update `docs/sentinel-curator-dao/STATUS.md` and `PROGRESS.md`
 
 ---
 

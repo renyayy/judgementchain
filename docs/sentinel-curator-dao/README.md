@@ -7,6 +7,8 @@
 - **要件定義**: `.kiro/specs/sentinel-curator-dao/requirements.md`
 - **技術設計**: `.kiro/specs/sentinel-curator-dao/design.md`
 - **タスク一覧**: `.kiro/specs/sentinel-curator-dao/tasks.md`
+- **進捗チェックリスト**: [PROGRESS.md](./PROGRESS.md) — タスクの進捗を一覧で確認
+- **現在の状況**: [STATUS.md](./STATUS.md) — 実装状況の詳細（最終確認日付付き）
 
 ## ドキュメント構成
 
