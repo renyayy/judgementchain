@@ -15,3 +15,14 @@ export const PROFILING_REPORT_KEY_PREFIX = 'profiling:report:';
 
 /** Redis key for voting round by proposal (voting:round:{id} -> hash). 02-design Redis schema. */
 export const VOTING_ROUND_KEY_PREFIX = 'voting:round:';
+
+/** Allowed proposal status transitions (02-design state machine, task S5). */
+export const PROPOSAL_STATUS_TRANSITIONS: Record<string, string[]> = {
+  awaiting_ai_analysis: ['voting_ready'],
+  voting_ready: ['voting_active'],
+  voting_active: ['consensus_reached'],
+  consensus_reached: [], // terminal
+};
+
+/** Default voting period: 24 hours (ms). */
+export const DEFAULT_VOTING_DURATION_MS = 24 * 60 * 60 * 1000;

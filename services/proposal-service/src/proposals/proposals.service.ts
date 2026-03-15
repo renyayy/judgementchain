@@ -1,5 +1,11 @@
 import { randomBytes } from 'crypto';
-import { Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../redis/redis.module';
 import {
@@ -8,15 +14,20 @@ import {
   PROPOSAL_IDS_SET,
   PROFILING_REPORT_KEY_PREFIX,
   VOTING_ROUND_KEY_PREFIX,
+  PROPOSAL_STATUS_TRANSITIONS,
+  DEFAULT_VOTING_DURATION_MS,
 } from './proposals.constants';
 import { CreateProposalDto } from './dto/create-proposal.dto';
+import type { AttachProfilingDto } from './dto/attach-profiling.dto';
 import type {
   ProposalResponseDto,
   ProposalDetailResponseDto,
   ProposalStatusDto,
+  ProposalClassificationDto,
   ProfilingReportSummaryDto,
   VotingRoundSummaryDto,
 } from './dto/proposal-response.dto';
+import { VotesService } from '../votes/votes.service';
 
 function isValidUrl(s: string): boolean {
   try {
@@ -33,7 +44,10 @@ function generateProposalId(): string {
 
 @Injectable()
 export class ProposalsService {
-  constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
+  constructor(
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly votesService: VotesService,
+  ) {}
 
   async create(dto: CreateProposalDto): Promise<ProposalResponseDto> {
     const url = typeof dto.url === 'string' ? dto.url.trim() : '';
@@ -147,6 +161,7 @@ export class ProposalsService {
     }
 
     const status = this.normalizeStatus(raw.status);
+    const classification = this.normalizeClassification(raw.classification);
     const base: ProposalDetailResponseDto = {
       proposal_id: raw.proposal_id,
       url: raw.url ?? '',
@@ -155,6 +170,8 @@ export class ProposalsService {
       submitted_at: raw.submitted_at ?? '',
       tx_hash: raw.tx_hash && raw.tx_hash !== '' ? raw.tx_hash : null,
     };
+    if (classification) base.classification = classification;
+    if (raw.finalized_at) base.finalized_at = raw.finalized_at;
 
     const profiling = await this.loadProfilingReport(id);
     if (profiling) base.profiling_report = profiling;
@@ -174,6 +191,172 @@ export class ProposalsService {
     ];
     if (s && allowed.includes(s as ProposalStatusDto)) return s as ProposalStatusDto;
     return 'awaiting_ai_analysis';
+  }
+
+  private normalizeClassification(
+    s: string | undefined,
+  ): ProposalClassificationDto | undefined {
+    if (s === 'whitelist' || s === 'blacklist' || s === 'inconclusive') return s;
+    return undefined;
+  }
+
+  /** Get current proposal status from Redis (throws if not found). */
+  private async getCurrentStatus(proposalId: string): Promise<ProposalStatusDto> {
+    const key = PROPOSAL_KEY_PREFIX + proposalId;
+    const raw = await this.redis.hgetall(key);
+    if (!raw?.proposal_id) {
+      throw new NotFoundException({
+        error: {
+          code: 'PROPOSAL_NOT_FOUND',
+          message: '提案が見つかりません',
+          details: { proposal_id: proposalId },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    return this.normalizeStatus(raw.status);
+  }
+
+  /**
+   * Transition proposal to a new status if allowed by state machine (task S5).
+   */
+  private async transitionStatus(
+    proposalId: string,
+    toStatus: ProposalStatusDto,
+  ): Promise<void> {
+    const current = await this.getCurrentStatus(proposalId);
+    const allowed = PROPOSAL_STATUS_TRANSITIONS[current];
+    if (!allowed?.includes(toStatus)) {
+      throw new ConflictException({
+        error: {
+          code: 'INVALID_STATUS_TRANSITION',
+          message: `この提案は ${toStatus} に遷移できません（現在: ${current}）`,
+          details: { proposal_id: proposalId, current, requested: toStatus },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    const key = PROPOSAL_KEY_PREFIX + proposalId;
+    await this.redis.hset(key, 'status', toStatus);
+  }
+
+  /**
+   * Attach profiling report and transition awaiting_ai_analysis → voting_ready (task S5).
+   * Called by ai-oracle or Airflow when report is ready.
+   */
+  async attachProfilingReport(
+    proposalId: string,
+    dto: AttachProfilingDto,
+  ): Promise<ProposalDetailResponseDto> {
+    const id = (proposalId || '').trim();
+    if (!id) {
+      throw new BadRequestException({
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'proposal_id は必須です',
+          details: { field: 'proposal_id' },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    const ipfsHash = (dto.ipfs_hash ?? '').trim();
+    if (!ipfsHash) {
+      throw new BadRequestException({
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'ipfs_hash は必須です',
+          details: { field: 'ipfs_hash' },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    const riskScore =
+      typeof dto.risk_score === 'number' && Number.isFinite(dto.risk_score)
+        ? Math.max(0, Math.min(100, Math.round(dto.risk_score)))
+        : 0;
+    await this.transitionStatus(id, 'voting_ready');
+    const reportKey = PROFILING_REPORT_KEY_PREFIX + id;
+    const anomaliesJson = Array.isArray(dto.anomalies)
+      ? JSON.stringify(dto.anomalies)
+      : '[]';
+    const dataSourcesJson =
+      dto.data_sources && typeof dto.data_sources === 'object'
+        ? JSON.stringify(dto.data_sources)
+        : '{}';
+    await this.redis.hset(reportKey, {
+      ipfs_hash: ipfsHash,
+      risk_score: riskScore.toString(),
+      anomalies: anomaliesJson,
+      data_sources: dataSourcesJson,
+    });
+    return this.getById(id);
+  }
+
+  /**
+   * Start voting round and transition voting_ready → voting_active (task S5).
+   */
+  async startVotingRound(
+    proposalId: string,
+    options?: { start_time?: string; end_time?: string },
+  ): Promise<ProposalDetailResponseDto> {
+    const id = (proposalId || '').trim();
+    if (!id) {
+      throw new BadRequestException({
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'proposal_id は必須です',
+          details: { field: 'proposal_id' },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    await this.transitionStatus(id, 'voting_active');
+    const now = Date.now();
+    const startTime =
+      options?.start_time ?? new Date(now).toISOString();
+    const endTime =
+      options?.end_time ??
+      new Date(now + DEFAULT_VOTING_DURATION_MS).toISOString();
+    const roundKey = VOTING_ROUND_KEY_PREFIX + id;
+    await this.redis.hset(roundKey, {
+      start_time: startTime,
+      end_time: endTime,
+      status: 'active',
+      vote_count: '0',
+      whitelist_count: '0',
+      blacklist_count: '0',
+      abstain_count: '0',
+    });
+    return this.getById(id);
+  }
+
+  /**
+   * Finalize voting: compute consensus, set classification, transition voting_active → consensus_reached (task S5).
+   */
+  async finalizeVoting(proposalId: string): Promise<ProposalDetailResponseDto> {
+    const id = (proposalId || '').trim();
+    if (!id) {
+      throw new BadRequestException({
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'proposal_id は必須です',
+          details: { field: 'proposal_id' },
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+    await this.transitionStatus(id, 'consensus_reached');
+    const votesResponse = await this.votesService.getByProposal(id);
+    const classification = votesResponse.consensus.result as ProposalClassificationDto;
+    const finalizedAt = new Date().toISOString();
+    const proposalKey = PROPOSAL_KEY_PREFIX + id;
+    await this.redis.hset(proposalKey, {
+      classification,
+      finalized_at: finalizedAt,
+    });
+    const roundKey = VOTING_ROUND_KEY_PREFIX + id;
+    await this.redis.hset(roundKey, 'status', 'ended');
+    return this.getById(id);
   }
 
   private async loadProfilingReport(proposalId: string): Promise<ProfilingReportSummaryDto | null> {

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { REDIS_CLIENT } from '../redis/redis.module';
 import { ProposalsService } from './proposals.service';
+import { VotesService } from '../votes/votes.service';
 
 describe('ProposalsService', () => {
   let service: ProposalsService;
@@ -12,6 +13,14 @@ describe('ProposalsService', () => {
       hset: () => ({ sadd: () => ({ exec: () => Promise.resolve() }) }),
     }),
     hgetall: (() => undefined) as unknown as jest.Mock,
+    hset: () => Promise.resolve(),
+    exists: () => Promise.resolve(1),
+  };
+
+  const mockVotesService = {
+    getByProposal: jest.fn().mockResolvedValue({
+      consensus: { result: 'inconclusive' as const },
+    }),
   };
 
   beforeEach(async () => {
@@ -21,6 +30,7 @@ describe('ProposalsService', () => {
       providers: [
         ProposalsService,
         { provide: REDIS_CLIENT, useValue: mockRedis },
+        { provide: VotesService, useValue: mockVotesService },
       ],
     }).compile();
     service = module.get<ProposalsService>(ProposalsService);

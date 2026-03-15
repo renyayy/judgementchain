@@ -36,11 +36,16 @@ export interface VotingRoundSummaryDto {
   status: 'pending' | 'active' | 'ended';
 }
 
+/** Classification after consensus (02-design, task S5). */
+export type ProposalClassificationDto = 'whitelist' | 'blacklist' | 'inconclusive';
+
 /**
  * Response for GET /api/v1/proposals/:id (task S4, 02-design).
  */
 export interface ProposalDetailResponseDto extends Omit<ProposalResponseDto, 'status'> {
   status: ProposalStatusDto;
+  classification?: ProposalClassificationDto;
+  finalized_at?: string;
   profiling_report?: ProfilingReportSummaryDto;
   voting_round?: VotingRoundSummaryDto;
 }
