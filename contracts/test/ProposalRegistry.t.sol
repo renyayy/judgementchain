@@ -122,4 +122,120 @@ contract ProposalRegistryTest is Test {
         assertEq(votes.length, 0);
         assertEq(registry.getVoteCount(unknownId), 0);
     }
+
+    // --- C3: finalizeClassification ---
+
+    function test_FinalizeClassification() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        bytes32 reportHash = keccak256("ipfs-report-123");
+
+        registry.finalizeClassification(proposalId, 0, reportHash); // whitelist
+
+        ProposalRegistry.Proposal memory p = registry.getProposal(proposalId);
+        assertEq(uint256(p.status), 3);
+        assertEq(uint256(p.classification), 0);
+        assertEq(p.reportHash, reportHash);
+        assertEq(p.finalizedAt, block.timestamp);
+    }
+
+    function test_FinalizeClassification_BlacklistAndInconclusive() public {
+        bytes32 id1 = registry.submitProposal("https://a.com", 1 ether, "");
+        bytes32 id2 = registry.submitProposal("https://b.com", 1 ether, "");
+
+        registry.finalizeClassification(id1, 1, keccak256("r1")); // blacklist
+        registry.finalizeClassification(id2, 2, keccak256("r2")); // inconclusive
+
+        assertEq(uint256(registry.getProposal(id1).classification), 1);
+        assertEq(uint256(registry.getProposal(id2).classification), 2);
+    }
+
+    function test_FinalizeClassification_RejectsUnknownProposal() public {
+        vm.expectRevert("ProposalRegistry: proposal not found");
+        registry.finalizeClassification(keccak256("nonexistent"), 0, bytes32(0));
+    }
+
+    function test_FinalizeClassification_RejectsAlreadyFinalized() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        registry.finalizeClassification(proposalId, 0, keccak256("r"));
+        vm.expectRevert("ProposalRegistry: already finalized");
+        registry.finalizeClassification(proposalId, 1, keccak256("r2"));
+    }
+
+    function test_FinalizeClassification_RejectsInvalidClassification() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        vm.expectRevert("ProposalRegistry: invalid classification");
+        registry.finalizeClassification(proposalId, 3, bytes32(0));
+    }
+
+    // --- C3: distributeRewards ---
+
+    function test_DistributeRewards() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        registry.finalizeClassification(proposalId, 0, keccak256("report"));
+
+        address[] memory recipients = new address[](2);
+        recipients[0] = voter1;
+        recipients[1] = voter2;
+        uint256[] memory amounts = new uint256[](2);
+        amounts[0] = 0.5 ether;
+        amounts[1] = 0.5 ether;
+
+        registry.distributeRewards(proposalId, recipients, amounts);
+
+        assertTrue(registry.rewardsDistributed(proposalId));
+        (address[] memory r, uint256[] memory a, uint256 at) = registry.getRewardDistribution(proposalId);
+        assertEq(r.length, 2);
+        assertEq(r[0], voter1);
+        assertEq(r[1], voter2);
+        assertEq(a.length, 2);
+        assertEq(a[0], 0.5 ether);
+        assertEq(a[1], 0.5 ether);
+        assertEq(at, block.timestamp);
+    }
+
+    function test_DistributeRewards_RejectsNotFinalized() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        address[] memory recipients = new address[](1);
+        recipients[0] = voter1;
+        uint256[] memory amounts = new uint256[](1);
+        amounts[0] = 1 ether;
+
+        vm.expectRevert("ProposalRegistry: not finalized");
+        registry.distributeRewards(proposalId, recipients, amounts);
+    }
+
+    function test_DistributeRewards_RejectsAlreadyDistributed() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        registry.finalizeClassification(proposalId, 0, keccak256("r"));
+        address[] memory recipients = new address[](1);
+        recipients[0] = voter1;
+        uint256[] memory amounts = new uint256[](1);
+        amounts[0] = 1 ether;
+
+        registry.distributeRewards(proposalId, recipients, amounts);
+        vm.expectRevert("ProposalRegistry: rewards already distributed");
+        registry.distributeRewards(proposalId, recipients, amounts);
+    }
+
+    function test_DistributeRewards_RejectsLengthMismatch() public {
+        bytes32 proposalId = registry.submitProposal("https://example.com", 1 ether, "");
+        registry.finalizeClassification(proposalId, 0, keccak256("r"));
+        address[] memory recipients = new address[](2);
+        recipients[0] = voter1;
+        recipients[1] = voter2;
+        uint256[] memory amounts = new uint256[](1);
+        amounts[0] = 1 ether;
+
+        vm.expectRevert("ProposalRegistry: length mismatch");
+        registry.distributeRewards(proposalId, recipients, amounts);
+    }
+
+    function test_DistributeRewards_RejectsUnknownProposal() public {
+        address[] memory recipients = new address[](1);
+        recipients[0] = voter1;
+        uint256[] memory amounts = new uint256[](1);
+        amounts[0] = 1 ether;
+        vm.expectRevert("ProposalRegistry: proposal not found");
+        registry.distributeRewards(keccak256("nonexistent"), recipients, amounts);
+    }
 }

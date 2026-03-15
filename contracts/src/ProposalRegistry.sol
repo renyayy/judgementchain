@@ -27,6 +27,14 @@ contract ProposalRegistry {
         bytes signature;
     }
 
+    /// @notice 02-design RewardDistribution: 報酬分配記録
+    struct RewardDistribution {
+        bytes32 proposalId;
+        address[] recipients;
+        uint256[] amounts;
+        uint256 distributedAt;
+    }
+
     mapping(bytes32 => Proposal) public proposals;
     bytes32[] public proposalIds;
     mapping(address => uint256) private _submitterNonce;
@@ -34,8 +42,15 @@ contract ProposalRegistry {
     mapping(bytes32 => Vote[]) private _proposalVotes;
     mapping(bytes32 => mapping(address => bool)) public hasVoted;
 
+    /// @notice proposalId => 報酬分配記録（1提案1回のみ）
+    mapping(bytes32 => RewardDistribution) private _rewardDistributions;
+    /// @notice 分配済みかどうか（distributedAt != 0）
+    mapping(bytes32 => bool) public rewardsDistributed;
+
     event ProposalSubmitted(bytes32 indexed proposalId, address indexed submitter, string url, uint256 stakingAmount);
     event VoteRecorded(bytes32 indexed proposalId, address indexed voter, uint8 vote);
+    event ClassificationFinalized(bytes32 indexed proposalId, uint8 classification, bytes32 reportHash, uint256 finalizedAt);
+    event RewardsDistributed(bytes32 indexed proposalId, uint256 recipientCount, uint256 distributedAt);
 
     /// @notice 提案を登録する
     /// @param url 提案URL
@@ -124,5 +139,61 @@ contract ProposalRegistry {
     /// @notice 提案に対する投票数を取得する
     function getVoteCount(bytes32 proposalId) external view returns (uint256) {
         return _proposalVotes[proposalId].length;
+    }
+
+    /// @notice 分類を確定する（02-design C3）
+    /// @param proposalId 提案ID
+    /// @param classification 0=whitelist, 1=blacklist, 2=inconclusive
+    /// @param reportHash プロファイリングレポートのIPFSハッシュ等
+    function finalizeClassification(
+        bytes32 proposalId,
+        uint8 classification,
+        bytes32 reportHash
+    ) external {
+        Proposal storage p = proposals[proposalId];
+        require(p.submittedAt != 0, "ProposalRegistry: proposal not found");
+        require(p.status != 3, "ProposalRegistry: already finalized");
+        require(classification <= 2, "ProposalRegistry: invalid classification");
+
+        p.status = 3;
+        p.classification = classification;
+        p.reportHash = reportHash;
+        p.finalizedAt = block.timestamp;
+        emit ClassificationFinalized(proposalId, classification, reportHash, block.timestamp);
+    }
+
+    /// @notice 報酬分配を記録する（02-design C3）。実際のトークン送金は別コントラクトで実施想定。
+    /// @param proposalId 提案ID
+    /// @param recipients 報酬受取アドレス
+    /// @param amounts 各受取人の報酬量（wei）
+    function distributeRewards(
+        bytes32 proposalId,
+        address[] calldata recipients,
+        uint256[] calldata amounts
+    ) external {
+        require(proposals[proposalId].submittedAt != 0, "ProposalRegistry: proposal not found");
+        require(proposals[proposalId].status == 3, "ProposalRegistry: not finalized");
+        require(!rewardsDistributed[proposalId], "ProposalRegistry: rewards already distributed");
+        require(recipients.length == amounts.length, "ProposalRegistry: length mismatch");
+
+        RewardDistribution storage rd = _rewardDistributions[proposalId];
+        rd.proposalId = proposalId;
+        rd.distributedAt = block.timestamp;
+        for (uint256 i = 0; i < recipients.length; i++) {
+            rd.recipients.push(recipients[i]);
+            rd.amounts.push(amounts[i]);
+        }
+        rewardsDistributed[proposalId] = true;
+        emit RewardsDistributed(proposalId, recipients.length, block.timestamp);
+    }
+
+    /// @notice 提案に紐づく報酬分配を取得する
+    function getRewardDistribution(bytes32 proposalId)
+        external
+        view
+        returns (address[] memory recipients, uint256[] memory amounts, uint256 distributedAt)
+    {
+        RewardDistribution storage rd = _rewardDistributions[proposalId];
+        return (rd.recipients, rd.amounts, rd.distributedAt);
     }
 }
