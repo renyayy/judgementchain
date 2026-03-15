@@ -1,0 +1,37 @@
+[⠊] Compiling...
+No files changed, compilation skipped
+Script ran successfully.
+
+== Return ==
+registry: contract ProposalRegistry 0x79B8D4877D76632B5EF2Ac93dE86890f396eD3c9
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 11155111
+
+Estimated gas price: 0.001000022 gwei
+
+Estimated total gas used for script: 2315474
+
+Estimated amount required: 0.000002315524940428 ETH
+
+==========================
+
+##### sepolia
+✅  [Success] Hash: 0x9ec0e583c263111a3b25a20adb092e41de1ddba9f57b9dbccc66d3fb4de61119
+Contract Address: 0x79B8D4877D76632B5EF2Ac93dE86890f396eD3c9
+Block: 10450011
+Paid: 0.000001781153592474 ETH (1781134 gas * 0.001000011 gwei)
+
+✅ Sequence #1 on sepolia | Total Paid: 0.000001781153592474 ETH (1781134 gas * avg 0.001000011 gwei)
+                                                                                                       
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: /Users/toshi_pro/Documents/gdg/judgementchain/contracts/broadcast/DeployProposalRegistry.s.sol/11155111/run-latest.json
+
+Sensitive values saved to: /Users/toshi_pro/Documents/gdg/judgementchain/contracts/cache/DeployProposalRegistry.s.sol/11155111/run-latest.json

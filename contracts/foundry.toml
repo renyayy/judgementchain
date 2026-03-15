@@ -6,5 +6,7 @@ libs = ["lib"]
 [rpc_endpoints]
 polygon = "https://polygon-rpc.com"
 arbitrum = "https://arb1.arbitrum.io/rpc"
+scroll_sepolia = "https://sepolia-rpc.scroll.io"
+sepolia = "https://eth-sepolia-testnet.api.pocket.network"
 
 # See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
