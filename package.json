@@ -1,0 +1,7 @@
+{
+  "name": "judgementchain",
+  "private": true,
+  "scripts": {
+    "dev": "bunx concurrently -n web,api -c blue,green \"bun run --cwd apps/web dev\" \"bun run --cwd services/proposal-service start:dev\""
+  }
+}
