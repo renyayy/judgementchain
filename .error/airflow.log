@@ -1,0 +1,50 @@
+/home/airflow/.local/lib/python3.12/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.6.3) or chardet (6.0.0.post1)/charset_normalizer (3.4.5) doesn't match a supported version!
+  warnings.warn(
+/home/airflow/.local/lib/python3.12/site-packages/airflow/metrics/base_stats_logger.py:22 RemovedInAirflow3Warning: Timer and timing metrics publish in seconds were deprecated. It is enabled by default from Airflow 3 onwards. Enable timer_unit_consistency to publish all the timer and timing metrics in milliseconds.
+[2026-03-15T01:37:57.719+0000] {cli_parser.py:67} ERROR - Failed to load CLI commands from executor: CeleryExecutor
+Traceback (most recent call last):
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/cli/cli_parser.py", line 64, in <module>
+    executor, _ = ExecutorLoader.import_executor_cls(executor_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 302, in import_executor_cls
+    return _import_and_validate(executor_name.module_path), executor_name.connector_source
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 288, in _import_and_validate
+    cls.validate_database_executor_compatibility(executor)
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 345, in validate_database_executor_compatibility
+    raise AirflowConfigException(f"error: cannot use SQLite with the {executor.__name__}")
+airflow.exceptions.AirflowConfigException: error: cannot use SQLite with the CeleryExecutor
+[2026-03-15T01:37:57.720+0000] {cli_parser.py:68} ERROR - Ensure all dependencies are met and try again. If using a Celery based executor install a 3.3.0+ version of the Celery provider. If using a Kubernetes executor, install a 7.4.0+ version of the CNCF provider
+/home/airflow/.local/lib/python3.12/site-packages/airflow/triggers/base.py:27 RemovedInAirflow3Warning: Timer and timing metrics publish in seconds were deprecated. It is enabled by default from Airflow 3 onwards. Enable timer_unit_consistency to publish all the timer and timing metrics in milliseconds.
+standalone | Starting Airflow Standalone
+Traceback (most recent call last):
+  File "/home/airflow/.local/bin/airflow", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/__main__.py", line 62, in main
+    args.func(args)
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/cli/cli_config.py", line 49, in command
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/cli/commands/standalone_command.py", line 53, in entrypoint
+    StandaloneCommand().run()
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/utils/providers_configuration_loader.py", line 55, in wrapped_function
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/cli/commands/standalone_command.py", line 68, in run
+    env = self.calculate_env()
+          ^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/cli/commands/standalone_command.py", line 165, in calculate_env
+    executor_class, _ = ExecutorLoader.import_default_executor_cls()
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 314, in import_default_executor_cls
+    executor, source = cls.import_executor_cls(executor_name, validate=validate)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 302, in import_executor_cls
+    return _import_and_validate(executor_name.module_path), executor_name.connector_source
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 288, in _import_and_validate
+    cls.validate_database_executor_compatibility(executor)
+  File "/home/airflow/.local/lib/python3.12/site-packages/airflow/executors/executor_loader.py", line 345, in validate_database_executor_compatibility
+    raise AirflowConfigException(f"error: cannot use SQLite with the {executor.__name__}")
+airflow.exceptions.AirflowConfigException: error: cannot use SQLite with the CeleryExecutor
