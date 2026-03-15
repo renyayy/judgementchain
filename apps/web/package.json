@@ -9,6 +9,9 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare"
   },
+  "devDependencies": {
+    "@types/node": "^22.10.0"
+  },
   "dependencies": {
     "@nuxtjs/tailwindcss": "6.14.0",
     "nuxt": "^4.4.2",

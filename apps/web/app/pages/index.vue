@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import type { SearchResponse, SearchResultItem } from '../../types/search'
 
-const config = useRuntimeConfig()
-const apiBase = config.public.apiBase as string
-
 const query = ref('')
 const domain = ref('')
 const trustScoreMin = ref<number | ''>('')
@@ -11,15 +8,16 @@ const trustScoreMax = ref<number | ''>('')
 
 const { data: searchData, pending: searching, error: searchError, execute: runSearch } = await useAsyncData(
   'whitelist-search',
-  () => $fetch<SearchResponse>(`${apiBase}/api/v1/search`, {
-    query: {
-      q: query.value || undefined,
-      domain: domain.value || undefined,
-      trust_score_min: trustScoreMin.value !== '' ? Number(trustScoreMin.value) : undefined,
-      trust_score_max: trustScoreMax.value !== '' ? Number(trustScoreMax.value) : undefined,
-      limit: 50,
-    },
-  }),
+  () =>
+    $fetch<SearchResponse>('/api/search', {
+      query: {
+        q: query.value || undefined,
+        domain: domain.value || undefined,
+        trust_score_min: trustScoreMin.value !== '' ? Number(trustScoreMin.value) : undefined,
+        trust_score_max: trustScoreMax.value !== '' ? Number(trustScoreMax.value) : undefined,
+        limit: 50,
+      },
+    }),
   { immediate: false }
 )
 
@@ -28,7 +26,7 @@ const hasError = computed(() => !!searchError.value)
 const errorMessage = computed(() => {
   const e = searchError.value
   if (!e) return ''
-  if (e.message?.includes('fetch')) return 'API に接続できません。proposal-service が起動しているか、CORS を確認してください。'
+  if (e.message?.includes('fetch')) return '検索サーバーに接続できません。しばらくしてから再試行してください。'
   return e.message ?? '検索に失敗しました。'
 })
 const totalCount = computed(() => searchData.value?.total_count ?? 0)
