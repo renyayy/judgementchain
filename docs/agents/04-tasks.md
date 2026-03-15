@@ -62,7 +62,7 @@
 | S1 | **検索 API**: `GET /api/v1/search` を実装する（q, domain, trust_score_min/max, classification_date のフィルタ、< 500ms 目標） | ✅ | 既存 search モジュールを 02-design のレスポンス形式に揃える |
 | S2 | 検索バックエンドに Redis 検索インデックスを導入し、ホワイトリストのみ検索・ブラックリスト除外を保証する | ⬜ | 02-design 検索エンジン、ブルームフィルタ検討 |
 | S3 | **提案提出**: `POST /api/v1/proposals` を実装する（URL, staking_amount, metadata）。最小ステーキング検証、一意ID・タイムスタンプ、状態「AI分析待機中」 | ✅ | 要件2、02-design 提案管理 |
-| S4 | `GET /api/v1/proposals/:id` で提案詳細（ステータス、プロファイリングレポート参照、投票ラウンド情報）を返す | ⬜ | 02-design |
+| S4 | `GET /api/v1/proposals/:id` で提案詳細（ステータス、プロファイリングレポート参照、投票ラウンド情報）を返す | ✅ | 02-design |
 | S5 | 提案のステートマシン（awaiting_ai_analysis → voting_ready → voting_active → consensus_reached）を実装する | ⬜ | 02-design ステートマシン |
 | S6 | **投票 API**: `POST /api/v1/votes` と `GET /api/v1/proposals/:id/votes` を実装する（投票記録・分布・コンセンサス表示） | ⬜ | 要件4, 9、02-design 投票エンジン |
 | S7 | コンセンサス計算（ホワイトリスト >50%、ブラックリスト >66%、結論不可）を実装する | ⬜ | 02-design コンセンサスルール、要件15 |

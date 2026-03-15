@@ -9,3 +9,9 @@ export const PROPOSAL_KEY_PREFIX = 'proposal:';
 
 /** Redis key for set of all proposal IDs (for listing / uniqueness). */
 export const PROPOSAL_IDS_SET = 'proposals:ids';
+
+/** Redis key for profiling report by proposal (profiling:report:{id} -> hash). S4 / ai-oracle. */
+export const PROFILING_REPORT_KEY_PREFIX = 'profiling:report:';
+
+/** Redis key for voting round by proposal (voting:round:{id} -> hash). 02-design Redis schema. */
+export const VOTING_ROUND_KEY_PREFIX = 'voting:round:';
