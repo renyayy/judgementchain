@@ -1,0 +1,44 @@
+---
+description: Commit message format (Conventional Commits). Use for Git commit message generation (sparkle icon), Agent-suggested commits, and any commit text.
+alwaysApply: true
+---
+
+# Commit Message Rules (Mandatory)
+
+When you **generate or suggest a Git commit message** (including Cursor's Git panel sparkle icon, Agent suggestions, or chat), **always** follow the conventions in `CONVENTIONAL_COMMIT.md` and `AGENTS.md`.
+
+## Format
+
+```
+<type>(<scope>): <subject>
+
+<body>   (optional)
+<footer> (optional)
+```
+
+## Requirements
+
+- **Type** (required): Exactly one of `feat` | `fix` | `docs` | `style` | `refactor` | `test` | `chore`
+- **Scope** (optional): e.g. `api`, `core`, `search-ui`, `contract`, or module name
+- **Subject** (required): Short summary, **under 50 characters**. Prefer short; use body only when a detailed explanation is needed.
+
+## Type reference
+
+| Type     | Use for |
+| -------- | ------- |
+| feat     | New feature (user-visible) |
+| fix      | Bug fix |
+| docs     | Documentation only |
+| style    | Formatting, no behavior change |
+| refactor | Code structure improvement |
+| test     | Test code |
+| chore    | Build, deps, CI, tooling |
+
+## Examples
+
+- `feat(search): add whitelist search API`
+- `fix(api): validate staking amount before proposal submit`
+- `docs(sentinel-curator-dao): switch smart contract docs to Foundry`
+- `chore(deps): bump express to 4.21`
+
+Never suggest a commit message that omits the type, or has a subject longer than 50 characters.

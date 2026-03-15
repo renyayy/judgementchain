@@ -131,7 +131,7 @@ design.md の「ブロックチェーンレイヤーコンポーネント」お�
 
 - **目的**: submitProposal の正常系・異常系を検証する。
 - **実施内容**: 十分なステーキングで提案が作成され proposalId が返る。最小額未満で revert。イベントが emit されることをアサート。
-- **完了条件**: Hardhat テストがパスする。
+- **完了条件**: `forge test` がパスする。
 
 ### 4.5.2 投票記録テスト
 
@@ -158,14 +158,14 @@ design.md の「ブロックチェーンレイヤーコンポーネント」お�
 ### 4.6.1 Sepolia テストネットへのデプロイ
 
 - **目的**: 本番に近い環境でコントラクトを動かす（design.md）。
-- **実施内容**: `npx hardhat run scripts/deploy.ts --network sepolia`。デプロイスクリプトでコンストラクタ引数（最小ステーキング額、トークンアドレス等）を設定。デプロイ後、コントラクトアドレスを取得。
+- **実施内容**: `forge script script/Deploy.s.sol --rpc-url $SEPOLIA_RPC_URL --broadcast`。スクリプト内でコンストラクタ引数（最小ステーキング額、トークンアドレス等）を設定。デプロイ後、コントラクトアドレスを取得。
 - **完了条件**: Sepolia 上でコントラクトが存在し、読み書きができる。
 
 ### 4.6.2 デプロイメントスクリプト作成
 
 - **目的**: 再現可能なデプロイ手順を残す。
-- **実施内容**: scripts/deploy.ts で getContractFactory, deploy, await deployed.address を実行。環境変数から RPC URL と秘密鍵を読み込む。必要なら Verify 用のタスクも追加。
-- **完了条件**: スクリプト実行で同じネットワークに再デプロイできる。
+- **実施内容**: `script/Deploy.s.sol` で `vm.broadcast()` と `new SentinelCurator(...)` を実行。環境変数 `SEPOLIA_RPC_URL`、`PRIVATE_KEY` を `--rpc-url` / `--private-key` で渡す。検証は `forge verify-contract` または `cast verify-contract` で Etherscan にソースを公開。
+- **完了条件**: `forge script` 実行で同じネットワークに再デプロイできる。
 
 ### 4.6.3 コントラクトアドレス記録
 

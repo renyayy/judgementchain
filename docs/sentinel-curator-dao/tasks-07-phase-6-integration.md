@@ -18,7 +18,7 @@ design.md の「ブロックチェーンレイヤー」および requirements.md
 
 - **目的**: デプロイ済みコントラクトのインターフェースをバックエンドで利用する。
 - **実施内容**:
-  - Hardhat の artifacts（例: artifacts/contracts/SentinelCurator.sol/SentinelCurator.json）から ABI をエクスポート。バックエンドの config または src/contracts に ABI を配置（ビルド時にコピーするスクリプトでも可）。
+  - Foundry のビルド成果物（`out/SentinelCurator.sol/SentinelCurator.json` 内の `abi`）から ABI をエクスポート。バックエンドの config または src/contracts に ABI を配置（ビルド時に `forge build` のあと `out/` からコピーするスクリプトでも可）。
   - 必要な関数: submitProposal, recordVote, finalizeClassification, distributeRewards, isWhitelisted, isBlacklisted, getProposal, getVotes 等（design.md）。
   - 型安全のため、TypeScript 用の型定義を生成（typechain 等）してもよい。
 - **完了条件**: ABI を読み込み、Contract インスタンスを生成できる。

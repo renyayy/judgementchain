@@ -1,0 +1,14 @@
+# Project rules
+
+## Commit messages (mandatory)
+
+When generating or suggesting a Git commit message (including via the Git panel sparkle icon or Agent), always use Conventional Commits:
+
+- Format: `<type>(<scope>): <subject>`
+- Type: one of `feat` | `fix` | `docs` | `style` | `refactor` | `test` | `chore`
+- Scope: optional (e.g. `api`, `search-ui`, `contract`)
+- Subject: required, under 50 characters, short summary
+
+Examples: `feat(search): add whitelist API`, `docs: add Foundry to task docs`
+
+See `CONVENTIONAL_COMMIT.md` and `AGENTS.md` for full rules.

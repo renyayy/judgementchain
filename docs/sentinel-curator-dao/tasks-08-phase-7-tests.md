@@ -50,7 +50,7 @@ requirements.md の正確性プロパティと design.md のコンポーネン�
 
 - **目的**: 提案提出 → プロファイリング → 投票準備完了 → 投票記録までが一貫して動くことを検証する。
 - **実施内容**:
-  - テスト用 DB とモック RPC（またはローカル Hardhat ノード）を使用。POST /api/proposals で提案作成。プロファイリングをモックまたはスタブで完了させ、GET /api/proposals/{id} で voting_active を確認。POST /api/votes で投票。GET /api/proposals/{id}/votes で分布を確認。
+  - テスト用 DB とモック RPC（またはローカル Anvil ノード）を使用。POST /api/proposals で提案作成。プロファイリングをモックまたはスタブで完了させ、GET /api/proposals/{id} で voting_active を確認。POST /api/votes で投票。GET /api/proposals/{id}/votes で分布を確認。
   - 実際の SSL/WHOIS はモックし、レスポンスを固定して再現性を確保。
 - **完了条件**: 提案→投票の一連の流れが統合テストでパスする。
 
@@ -116,8 +116,8 @@ requirements.md の正確性プロパティと design.md のコンポーネン�
 
 - **目的**: Phase 4 の 4.5 で実装したテストを、デプロイ可能な状態で維持・拡張する。
 - **実施内容**:
-  - 4.5.1〜4.5.4 の内容を Hardhat の test ディレクトリに実装。提案提出・投票記録・報酬分配・アクセス制御（onlyRole の revert）をカバー。必要に応じて Fixture で複数提案・複数投票をセットアップ。
-- **完了条件**: `npx hardhat test` がパスする。
+  - 4.5.1〜4.5.4 の内容を Foundry の `test/` に Solidity テストとして実装。提案提出・投票記録・報酬分配・アクセス制御（onlyRole の revert）をカバー。必要に応じて setUp や Fixture で複数提案・複数投票をセットアップ。
+- **完了条件**: `forge test` がパスする。
 
 ---
 

@@ -27,6 +27,11 @@ Kiro-style Spec Driven Development implementation on AI-DLC (AI Development Life
 
 When creating or suggesting commits, **always** follow the conventions in **`CONVENTIONAL_COMMIT.md`**.
 
+**Cursor** (so that commit message generation and suggestions use this format):
+- **Project**: `.cursor/rules/commit-messages.mdc` is set to `alwaysApply: true`. Use `@Cursor Rules` in chat to attach it when asking for a commit message.
+- **Legacy**: `.cursorrules` in the project root repeats a short commit directive (still supported; may be read by more flows).
+- **User Rule** (optional): In **Cursor Settings → Rules**, add a global rule such as: *"When suggesting commit messages, use Conventional Commits: type(scope): subject under 50 chars. Types: feat, fix, docs, style, refactor, test, chore."* This helps when the Git panel sparkle (✨) is used, since that path may not load project rules.
+
 ### Format
 ```
 <type>(<scope>): <subject>

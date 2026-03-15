@@ -383,7 +383,7 @@ Docker Composeスタック:
 ├── バックエンド (Node.js + Express)
 ├── フロントエンド (Next.js 開発サーバー)
 ├── Sepolia テストネット (ローカルノード)
-└── Hardhat (スマートコントラクト開発)
+└── Foundry (スマートコントラクト開発)
 ```
 
 ### 本番環境

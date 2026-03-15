@@ -87,14 +87,14 @@ design.md の「デプロイメントアーキテクチャ」に基づき、Dock
 
 - **目的**: コントラクトのインターフェースとデプロイ情報を残す。
 - **実施内容**:
-  - 関数一覧: submitProposal, recordVote, finalizeClassification, distributeRewards, isWhitelisted, isBlacklisted の引数・戻り値・挙動。イベントの説明。デプロイ先ネットワーク（Sepolia）とアドレス。Hardhat Verify で Etherscan にソースを公開している場合はリンクを記載。
+  - 関数一覧: submitProposal, recordVote, finalizeClassification, distributeRewards, isWhitelisted, isBlacklisted の引数・戻り値・挙動。イベントの説明。デプロイ先ネットワーク（Sepolia）とアドレス。`forge verify-contract` で Etherscan にソースを公開している場合はリンクを記載。
 - **完了条件**: 開発者がコントラクトの使い方をドキュメントだけで理解できる。
 
 ### 8.3.3 セットアップガイド
 
 - **目的**: 新規開発者がローカルで環境を立ち上げられるようにする。
 - **実施内容**:
-  - 前提: Node.js バージョン、Docker、Git。リポジトリの clone。backend / frontend / contracts の依存インストール。.env のコピーと値の設定。DB の起動とマイグレーション。バックエンド・フロント・Hardhat の起動手順。テストの実行方法。
+  - 前提: Node.js バージョン、Docker、Git、Foundry（forge, anvil, cast）。リポジトリの clone。backend / frontend の依存インストール、contracts は `forge build`。.env のコピーと値の設定。DB の起動とマイグレーション。バックエンド・フロント・Anvil（必要時）の起動手順。テストは `forge test`（コントラクト）、npm test（API 等）。
   - トラブルシューティング: よくあるエラーと対処（ポート競合、DB 接続失敗、RPC 制限等）。
 - **完了条件**: 新規メンバーが README とセットアップガイドに従ってローカル環境を構築できる。
 

@@ -23,10 +23,10 @@ requirements.md の「必須機能（MVP）」および design.md の「デプ�
   - Next.js: `.next/`, `out/`。
   - TypeScript: `*.tsbuildinfo`。
   - テスト: `coverage/`。
-  - Hardhat: `cache/`, `artifacts/`, `typechain-types/`（必要に応じて一部はコミット方針を検討）。
+  - Foundry: `cache/`, `out/`（必要に応じて一部はコミット方針を検討）。
   - IDE: `.idea/`, `.vscode/`（共有したい設定は例外とする）。
   - OS: `.DS_Store`, `Thumbs.db`。
-- **参照**: design.md の開発環境（Docker Compose、Hardhat）で使うパスも考慮する。
+- **参照**: design.md の開発環境（Docker Compose、Foundry）で使うパスも考慮する。
 
 ### 1.1.3 README.md 作成
 
@@ -35,7 +35,7 @@ requirements.md の「必須機能（MVP）」および design.md の「デプ�
   - プロジェクト名と短文説明（Sentinel Curator DAO の概要）。
   - 技術スタック（Next.js, Express, PostgreSQL, Sepolia, Solidity）。
   - 前提条件（Node.js バージョン、Docker 等）。
-  - ローカル起動手順（依存インストール、DB・マイグレーション、フロント・バックエンド・Hardhat の起動）。
+  - ローカル起動手順（依存インストール、DB・マイグレーション、フロント・バックエンド・Foundry の起動）。
   - テストの実行方法。
   - 仕様書への参照（`.kiro/specs/sentinel-curator-dao/`）。
 
@@ -142,26 +142,26 @@ requirements.md の「必須機能（MVP）」および design.md の「デプ�
 
 ## 1.5 スマートコントラクト環境セットアップ
 
-### 1.5.1 Hardhat プロジェクト初期化
+### 1.5.1 Foundry プロジェクト初期化
 
 - **目的**: Solidity スマートコントラクトの開発・テスト・デプロイ環境を用意する（design.md: Sepolia テストネット）。
 - **実施内容**:
-  - コントラクト用ディレクトリ（例: `contracts/`）で `npx hardhat init` を実行。TypeScript プロジェクトを選択。
-  - 生成された `hardhat.config.ts` を確認。Solidity バージョンは 0.8.x を指定。
-- **完了条件**: `npx hardhat compile` が成功する。
+  - コントラクト用ディレクトリ（例: `contracts/`）で `forge init` を実行。生成される `src/`（Solidity）、`test/`、`script/`、`foundry.toml` を確認する。
+  - Foundry は Rust 製のため Node 不要。Solidity バージョンは `foundry.toml` の `solc_version` で指定（例: `"0.8.19"`）。
+- **完了条件**: `forge build` が成功する。
 
 ### 1.5.2 Solidity コンパイラ設定
 
 - **目的**: 使用する Solidity バージョンと最適化を統一する。
 - **実施内容**:
-  - `hardhat.config.ts` の `solidity` でバージョン（例: `"0.8.19"`）と `optimizer`（例: `runs: 200`）を設定。
+  - `foundry.toml` で `solc_version = "0.8.19"`、`optimizer_runs = 200` 等を設定。`evm_version` が必要なら指定。
   - 設計の「ブロックチェーンレイヤーコンポーネント」で定義された関数（submitProposal, recordVote, finalizeClassification, distributeRewards, isWhitelisted, isBlacklisted）を実装する準備とする。
-- **完了条件**: サンプルコントラクト（Lock 等）のコンパイルが通る。
+- **完了条件**: サンプルコントラクトの `forge build` が通る。
 
 ### 1.5.3 テストネット設定 (Sepolia)
 
 - **目的**: Sepolia テストネットにデプロイ・接続するための設定を行う（design.md）。
 - **実施内容**:
-  - `hardhat.config.ts` の `networks` に `sepolia` を追加。`url: process.env.SEPOLIA_RPC_URL` または Hardhat のデフォルト RPC。`accounts` は環境変数から読み込む（秘密鍵は .env に記載し .gitignore 済みであること）。
-  - .env.example に `SEPOLIA_RPC_URL` を追加。Faucet の案内を README に記載してもよい。
-- **完了条件**: `npx hardhat run scripts/deploy.ts --network sepolia` のようなコマンドが実行可能（実際のデプロイは Phase 4 で実施）。
+  - デプロイは `forge script script/Deploy.s.sol --rpc-url $SEPOLIA_RPC_URL --broadcast --private-key $PRIVATE_KEY` で実行。RPC URL と秘密鍵は .env から読み、.gitignore 済みであること。
+  - .env.example に `SEPOLIA_RPC_URL`、`PRIVATE_KEY` を追加。Faucet の案内を README に記載してもよい。ローカルテスト用には `anvil` で起動するノードを利用する。
+- **完了条件**: `forge script script/Deploy.s.sol --rpc-url $SEPOLIA_RPC_URL --broadcast` のようなコマンドが実行可能（実際のデプロイは Phase 4 で実施）。

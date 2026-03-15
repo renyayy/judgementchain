@@ -39,4 +39,4 @@
 - **フロントエンド**: Next.js + TypeScript
 - **バックエンド**: Node.js + Express + TypeScript
 - **DB**: PostgreSQL
-- **ブロックチェーン**: Sepolia テストネット (Solidity)
+- **ブロックチェーン**: Sepolia テストネット (Solidity)。スマートコントラクト開発は **Foundry**（forge, anvil, cast）を使用。
