@@ -12,10 +12,12 @@ Contracts の ABI を格納するパッケージ。proposal-service 等から参
 contracts をビルドしたあと、このパッケージの ABI を更新する:
 
 ```bash
-cd contracts && forge build
-cd ../packages/abi && bun run export
-```
+# 一括: ビルド → エクスポート（ルートで）
+bun run abi:build
 
-ルートから: `bun run --cwd packages/abi export`
+# または個別に
+cd contracts && forge build
+bun run --cwd packages/abi export
+```
 
 各 JSON は Foundry の `out/<Contract>.sol/<Contract>.json` の `abi` フィールドのみをエクスポートしたもの。

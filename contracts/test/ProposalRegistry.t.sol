@@ -238,4 +238,71 @@ contract ProposalRegistryTest is Test {
         vm.expectRevert("ProposalRegistry: proposal not found");
         registry.distributeRewards(keccak256("nonexistent"), recipients, amounts);
     }
+
+    // --- C4: ホワイトリスト/ブラックリスト ---
+
+    function test_AddAndRemoveWhitelist() public {
+        string memory url = "https://trusted.example.com";
+        assertFalse(registry.isWhitelisted(url));
+        assertFalse(registry.isBlacklisted(url));
+
+        registry.addToWhitelist(url);
+        assertTrue(registry.isWhitelisted(url));
+        assertFalse(registry.isBlacklisted(url));
+
+        registry.removeFromWhitelist(url);
+        assertFalse(registry.isWhitelisted(url));
+    }
+
+    function test_AddAndRemoveBlacklist() public {
+        string memory url = "https://malicious.example.com";
+        assertFalse(registry.isBlacklisted(url));
+
+        registry.addToBlacklist(url);
+        assertTrue(registry.isBlacklisted(url));
+        assertFalse(registry.isWhitelisted(url));
+
+        registry.removeFromBlacklist(url);
+        assertFalse(registry.isBlacklisted(url));
+    }
+
+    function test_WhitelistRemovesFromBlacklist() public {
+        string memory url = "https://example.com";
+        registry.addToBlacklist(url);
+        assertTrue(registry.isBlacklisted(url));
+
+        registry.addToWhitelist(url);
+        assertTrue(registry.isWhitelisted(url));
+        assertFalse(registry.isBlacklisted(url));
+    }
+
+    function test_BlacklistRemovesFromWhitelist() public {
+        string memory url = "https://example.com";
+        registry.addToWhitelist(url);
+        assertTrue(registry.isWhitelisted(url));
+
+        registry.addToBlacklist(url);
+        assertTrue(registry.isBlacklisted(url));
+        assertFalse(registry.isWhitelisted(url));
+    }
+
+    function test_AddToWhitelist_RejectsEmptyUrl() public {
+        vm.expectRevert("ProposalRegistry: url required");
+        registry.addToWhitelist("");
+    }
+
+    function test_RemoveFromWhitelist_RejectsEmptyUrl() public {
+        vm.expectRevert("ProposalRegistry: url required");
+        registry.removeFromWhitelist("");
+    }
+
+    function test_AddToBlacklist_RejectsEmptyUrl() public {
+        vm.expectRevert("ProposalRegistry: url required");
+        registry.addToBlacklist("");
+    }
+
+    function test_RemoveFromBlacklist_RejectsEmptyUrl() public {
+        vm.expectRevert("ProposalRegistry: url required");
+        registry.removeFromBlacklist("");
+    }
 }

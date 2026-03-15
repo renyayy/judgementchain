@@ -30,9 +30,9 @@
 | C1 | 提案レジストリ: `submitProposal(url, stakingAmount, metadata)` と `getProposal(proposalId)` を実装する | ✅ | 02-design の Proposal 構造体に準拠 |
 | C2 | 投票レジストリ: `recordVote(proposalId, vote, signature)` と `getVotes(proposalId)` を実装する | ✅ | Vote 構造体、重複投票防止 |
 | C3 | 分類・報酬: `finalizeClassification(proposalId, classification, reportHash)` と `distributeRewards(proposalId, recipients, amounts)` を実装する | ✅ | 02-design のインターフェース |
-| C4 | ホワイトリスト／ブラックリスト: `addToWhitelist` / `removeFromWhitelist`、`addToBlacklist` / `removeFromBlacklist`、`isWhitelisted` / `isBlacklisted` を実装する | ⬜ | 02-design のストレージスキーマ |
+| C4 | ホワイトリスト／ブラックリスト: `addToWhitelist` / `removeFromWhitelist`、`addToBlacklist` / `removeFromBlacklist`、`isWhitelisted` / `isBlacklisted` を実装する | ✅ | 02-design のストレージスキーマ |
 | C5 | Foundry テストとデプロイスクリプトを追加し、Scroll テストネット用 RPC を `foundry.toml` に設定する | ✅ | 02-design L2 Scroll (zkEVM) |
-| C6 | ビルド成果物（ABI）を `packages/` にエクスポートする仕組みを用意する | ⬜ | 他サービスから参照 |
+| C6 | ビルド成果物（ABI）を `packages/` にエクスポートする仕組みを用意する | ✅ | 他サービスから参照 |
 
 ---
 

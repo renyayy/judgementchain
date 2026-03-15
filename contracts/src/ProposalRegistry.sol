@@ -47,10 +47,16 @@ contract ProposalRegistry {
     /// @notice 分配済みかどうか（distributedAt != 0）
     mapping(bytes32 => bool) public rewardsDistributed;
 
+    /// @notice 02-design C4: ホワイトリスト/ブラックリストストレージ
+    mapping(string => bool) public whitelist;
+    mapping(string => bool) public blacklist;
+
     event ProposalSubmitted(bytes32 indexed proposalId, address indexed submitter, string url, uint256 stakingAmount);
     event VoteRecorded(bytes32 indexed proposalId, address indexed voter, uint8 vote);
     event ClassificationFinalized(bytes32 indexed proposalId, uint8 classification, bytes32 reportHash, uint256 finalizedAt);
     event RewardsDistributed(bytes32 indexed proposalId, uint256 recipientCount, uint256 distributedAt);
+    event WhitelistUpdated(string url, bool added);
+    event BlacklistUpdated(string url, bool added);
 
     /// @notice 提案を登録する
     /// @param url 提案URL
@@ -195,5 +201,47 @@ contract ProposalRegistry {
     {
         RewardDistribution storage rd = _rewardDistributions[proposalId];
         return (rd.recipients, rd.amounts, rd.distributedAt);
+    }
+
+    // --- C4: ホワイトリスト/ブラックリスト管理 (02-design) ---
+
+    /// @notice URL をホワイトリストに追加する
+    function addToWhitelist(string calldata url) external {
+        require(bytes(url).length > 0, "ProposalRegistry: url required");
+        whitelist[url] = true;
+        if (blacklist[url]) blacklist[url] = false;
+        emit WhitelistUpdated(url, true);
+    }
+
+    /// @notice URL をホワイトリストから削除する
+    function removeFromWhitelist(string calldata url) external {
+        require(bytes(url).length > 0, "ProposalRegistry: url required");
+        whitelist[url] = false;
+        emit WhitelistUpdated(url, false);
+    }
+
+    /// @notice URL をブラックリストに追加する
+    function addToBlacklist(string calldata url) external {
+        require(bytes(url).length > 0, "ProposalRegistry: url required");
+        blacklist[url] = true;
+        if (whitelist[url]) whitelist[url] = false;
+        emit BlacklistUpdated(url, true);
+    }
+
+    /// @notice URL をブラックリストから削除する
+    function removeFromBlacklist(string calldata url) external {
+        require(bytes(url).length > 0, "ProposalRegistry: url required");
+        blacklist[url] = false;
+        emit BlacklistUpdated(url, false);
+    }
+
+    /// @notice URL がホワイトリストに含まれるか
+    function isWhitelisted(string calldata url) external view returns (bool) {
+        return whitelist[url];
+    }
+
+    /// @notice URL がブラックリストに含まれるか
+    function isBlacklisted(string calldata url) external view returns (bool) {
+        return blacklist[url];
     }
 }

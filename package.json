@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "bunx concurrently -n web,api -c blue,green \"bun run --cwd apps/web dev\" \"bun run --cwd services/proposal-service start:dev\"",
-    "abi:export": "bun run --cwd packages/abi export"
+    "abi:export": "bun run --cwd packages/abi export",
+    "abi:build": "cd contracts && forge build && cd .. && bun run abi:export"
   }
 }
