@@ -1,0 +1,9 @@
+{
+  "name": "@judgementchain/abi",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Smart contract ABI for proposal-service and other consumers",
+  "scripts": {
+    "export": "node scripts/export-abi.cjs"
+  }
+}
