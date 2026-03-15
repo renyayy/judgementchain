@@ -44,6 +44,65 @@ $ bun run start:dev
 $ bun run start:prod
 ```
 
+## 検索用データの投入 (Redis)
+
+検索 API (`GET /api/v1/search`) が結果を返すには、Redis にホワイトリストデータを入れておく必要があります。
+
+### 方法1: シードスクリプト（推奨）
+
+```bash
+# Redis が起動している状態で実行 (例: docker compose up -d で redis を起動)
+$ bun run seed:search
+```
+
+`REDIS_URL` 未設定時は `redis://localhost:6379` に接続します。サンプルで 4 件のホワイトリストと 1 件のブラックリストを投入します。
+
+### 方法2: redis-cli で手動投入
+
+```bash
+# ホワイトリスト 1 件追加
+ZADD search:whitelist:index 85 "https://example.com"
+HSET search:whitelist:metadata:https://example.com domain "example.com" classification_date "2024-01-15T10:30:00Z" vote_count 150 trust_score 85
+
+# ブラックリスト警告用（blacklist-warning エンドポイント用）
+HSET search:blacklist:metadata:https://malicious.com risk_score 92 reason "フィッシング指標が検出されました" warning_level high
+```
+
+### 投入後の動作確認
+
+1. **API を起動する**
+   ```bash
+   bun run start:dev
+   ```
+   デフォルトで `http://localhost:3000` で待ち受けます。
+
+2. **検索 API を叩く**
+   ```bash
+   # 全件取得（ホワイトリスト）
+   curl -s "http://localhost:3000/api/v1/search" | jq .
+
+   # クエリで絞り込み（例: example を含むドメイン）
+   curl -s "http://localhost:3000/api/v1/search?q=example" | jq .
+
+   # 信頼スコアでフィルタ（80 以上）
+   curl -s "http://localhost:3000/api/v1/search?trust_score_min=80" | jq .
+   ```
+   正常なら `results` 配列と `total_count`、`query_time_ms` が返ります。
+
+3. **ブラックリスト警告 API を叩く**
+   ```bash
+   # シードで入れた URL を指定
+   curl -s "http://localhost:3000/api/v1/search/blacklist-warning?url=https://malicious.com" | jq .
+   ```
+   正常なら `status: "blacklisted"` と `risk_score` などが返ります。  
+   登録されていない URL の場合は 404 になります。
+
+4. **一括確認スクリプト**
+   ```bash
+   bun run verify:search
+   ```
+   上記のリクエストを実行し、ステータスコードと結果の要約を表示します。
+
 ## Run tests
 
 ```bash
