@@ -9,6 +9,24 @@ cd infra
 docker compose up -d
 ```
 
+## PostgreSQL スキーマ (02-design)
+
+初回 `docker compose up` で **postgres** のデータディレクトリが空の場合、`migrations/` 内の SQL が自動実行され、次のテーブルが作成されます。
+
+- **proposals** — 提案
+- **votes** — 投票
+- **profiling_reports** — プロファイリングレポート
+- **rewards** — 報酬
+- **whitelist** / **blacklist** — ホワイトリスト・ブラックリスト
+- **audit_logs** — 監査ログ
+- **curator_metrics** — キュレーターメトリクス
+
+既存 DB に手動で適用する場合:
+
+```bash
+psql "$DATABASE_URL" -f migrations/001_initial_schema.sql
+```
+
 ## Kong API ゲートウェイ
 
 Kong は **8000** (HTTP), **8443** (HTTPS) で待ち受け、`/api/v1` を proposal-service にプロキシします。

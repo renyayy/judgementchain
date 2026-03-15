@@ -4,6 +4,8 @@ services:
     environment:
       POSTGRES_PASSWORD: dev
     ports: ["5432:5432"]
+    volumes:
+      - ./migrations:/docker-entrypoint-initdb.d:ro
 
   redis:
     image: redis:8.6.1-alpine
