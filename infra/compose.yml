@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:latest
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:8.6.1-alpine
+    ports: ["6379:6379"]
+
+  ipfs:
+    image: ipfs/kubo:latest
+    ports: ["5001:5001", "8080:8080"]
+
+  kong:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARETIVE_CONFIG: /etc/kong/kong.yml
+    ports: ["8000:8000", "8443:8443"]
+    volumes:
+      - ./kong.yml:/etc/kong/kong.yml
+    
+  airflow:
+    image: apache/airflow:2.11.2
+    environment:
+      AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+      AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/1
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:dev@postgres/postgres
+    ports: ["8082:8080"]
+    command: airflow standalone
+    depends_on: [redis, postgres]
