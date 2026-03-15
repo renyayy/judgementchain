@@ -12,6 +12,8 @@ import {
   VOTING_VOTES_SET_PREFIX,
   VOTE_RECORD_KEY_PREFIX,
   VALID_VOTES,
+  WHITELIST_CONSENSUS_THRESHOLD,
+  BLACKLIST_CONSENSUS_THRESHOLD,
 } from './votes.constants';
 import {
   PROPOSAL_KEY_PREFIX,
@@ -216,6 +218,9 @@ export class VotesService {
     };
   }
 
+  /**
+   * Consensus (task S7): whitelist >50%, blacklist >66% of total votes, else inconclusive.
+   */
   private computeConsensus(
     dist: VoteDistribution,
     total: number,
@@ -225,24 +230,23 @@ export class VotesService {
     }
     const w = dist.whitelist;
     const b = dist.blacklist;
-    const a = dist.abstain;
-    const effective = w + b; // abstain は多数決から除外する扱い
+    const effective = w + b;
     if (effective === 0) {
       return { result: 'inconclusive', confidence: 0, threshold_met: false };
     }
     const whitelistPct = w / total;
     const blacklistPct = b / total;
-    if (whitelistPct > 0.5) {
+    if (whitelistPct > WHITELIST_CONSENSUS_THRESHOLD) {
       return {
         result: 'whitelist',
-        confidence: w / total,
+        confidence: whitelistPct,
         threshold_met: true,
       };
     }
-    if (blacklistPct > 2 / 3) {
+    if (blacklistPct > BLACKLIST_CONSENSUS_THRESHOLD) {
       return {
         result: 'blacklist',
-        confidence: b / total,
+        confidence: blacklistPct,
         threshold_met: true,
       };
     }
