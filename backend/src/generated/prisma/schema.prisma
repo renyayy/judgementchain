@@ -1,0 +1,91 @@
+// Sentinel Curator DAO - design.md / Phase 2 準拠
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Proposal {
+  id                 String    @id @default(uuid()) @db.Uuid
+  blockchainId       String    @unique @map("blockchain_id") @db.VarChar(255)
+  url                String    @db.VarChar(2048)
+  submitterAddress   String    @map("submitter_address") @db.VarChar(255)
+  stakingAmount      BigInt    @map("staking_amount")
+  status             String    @db.VarChar(50)
+  classification     String?   @db.VarChar(50)
+  submittedAt        DateTime  @map("submitted_at") @db.Timestamp(6)
+  finalizedAt        DateTime? @map("finalized_at") @db.Timestamp(6)
+  riskScore          Int?      @map("risk_score")
+  votingRoundStartAt DateTime? @map("voting_round_start_at") @db.Timestamp(6)
+  votingRoundEndAt   DateTime? @map("voting_round_end_at") @db.Timestamp(6)
+  profilingReport    Json?     @map("profiling_report")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+
+  votes   Vote[]
+  rewards Reward[]
+
+  @@index([status])
+  @@index([url])
+  @@index([submitterAddress])
+  @@map("proposals")
+}
+
+model Vote {
+  id           String   @id @default(uuid()) @db.Uuid
+  blockchainId String   @unique @map("blockchain_id") @db.VarChar(255)
+  proposalId   String   @map("proposal_id") @db.Uuid
+  voterAddress String   @map("voter_address") @db.VarChar(255)
+  vote         String   @db.VarChar(50) // whitelist | blacklist | abstain
+  votedAt      DateTime @map("voted_at") @db.Timestamp(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, voterAddress])
+  @@index([proposalId])
+  @@map("votes")
+}
+
+model Whitelist {
+  id                 String   @id @default(uuid()) @db.Uuid
+  url                String   @unique @db.VarChar(2048)
+  domain             String   @db.VarChar(255)
+  classificationDate DateTime @map("classification_date") @db.Timestamp(6)
+  trustScore         Int?     @map("trust_score")
+  voteCount          Int?     @map("vote_count")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([domain])
+  @@map("whitelist")
+}
+
+model Blacklist {
+  id                 String   @id @default(uuid()) @db.Uuid
+  url                String   @unique @db.VarChar(2048)
+  domain             String   @db.VarChar(255)
+  classificationDate DateTime @map("classification_date") @db.Timestamp(6)
+  riskScore          Int?     @map("risk_score")
+  voteCount          Int?     @map("vote_count")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([domain])
+  @@map("blacklist")
+}
+
+model Reward {
+  id               String    @id @default(uuid()) @db.Uuid
+  proposalId       String    @map("proposal_id") @db.Uuid
+  recipientAddress String    @map("recipient_address") @db.VarChar(255)
+  rewardAmount     BigInt    @map("reward_amount")
+  rewardType       String    @map("reward_type") @db.VarChar(50) // curator | submitter
+  distributedAt    DateTime? @map("distributed_at") @db.Timestamp(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@index([proposalId])
+  @@map("rewards")
+}
