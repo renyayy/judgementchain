@@ -17,6 +17,7 @@
 | [docs/agents/01-requirements.md](docs/agents/01-requirements.md) | **要件定義** — 用語集、要件1〜18、Phase1/2、ステークホルダー、受け入れ基準 |
 | [docs/agents/02-design.md](docs/agents/02-design.md) | **技術設計** — アーキテクチャ、コンポーネント、API、スマートコントラクト、デプロイ・監視 |
 | [docs/agents/03-structure.md](docs/agents/03-structure.md) | **プロジェクト構成・構築ガイド** — モノレポ構成、初期化コマンド、推奨構築順序 |
+| [docs/agents/04-tasks.md](docs/agents/04-tasks.md) | **やるべきこと** — Phase1 タスク一覧（インフラ・contracts・各サービス・フロント・横断） |
 
 ---
 
