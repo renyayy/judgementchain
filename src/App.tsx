@@ -8,12 +8,15 @@ import { MarginPanel } from "./components/MarginPanel";
 import { GitPanel } from "./components/GitPanel";
 import { NotificationContainer } from "./components/NotificationContainer";
 import { AiChatPanel } from "./components/AiChatPanel";
+import { FileDropZone } from "./components/FileDropZone";
+import { Controls } from "./components/Controls";
+import { NetworkGraph } from "./components/NetworkGraph";
 import { useVault } from "./hooks/useVault";
 import { useAppMenu } from "./hooks/useAppMenu";
 import { useGit } from "./hooks/useGit";
 import { useAI } from "./hooks/useAI";
 import { isViewableFile } from "./components/FileViewer";
-import type { EditorTab, MarginAnnotation } from "./types";
+import type { EditorTab, GraphData, MarginAnnotation } from "./types";
 import "./App.css";
 
 const AUTO_SAVE_DELAY = 1000;
@@ -33,12 +36,75 @@ function App() {
   const [marginOpen, setMarginOpen] = useState(true);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
   const [vaultName, setVaultName] = useState("");
   const [vaultPath, setVaultPath] = useState("");
 
   const { modelStatus, messages, isGenerating, loadModel, generateText, clearMessages } = useAI();
   const { status: gitStatus, commits: gitCommits, refresh: refreshGit, stage: gitStage, unstage: gitUnstage, commit: gitCommit, initRepo: gitInit } = useGit();
   const [folderExpandSignal, setFolderExpandSignal] = useState<boolean | null>(null);
+
+  // ---- graph panel state ------------------------------------------------------
+  const [graphPaths, setGraphPaths] = useState<string[]>([]);
+  const [graphThreshold, setGraphThreshold] = useState(0.7);
+  const [graphData, setGraphData] = useState<GraphData | null>(null);
+  const [graphLoading, setGraphLoading] = useState(false);
+  const [graphError, setGraphError] = useState<string | null>(null);
+  const [graphProgress, setGraphProgress] = useState<{ current: number; total: number; file: string; step: string } | null>(null);
+  const [graphPanelWidth, setGraphPanelWidth] = useState(420);
+  const graphPanelWidthRef = useRef(420);
+
+  // グラフパネル: Vault パスをデフォルト解析ディレクトリに設定
+  useEffect(() => {
+    if (graphOpen && graphPaths.length === 0 && vaultPath) {
+      setGraphPaths([vaultPath]);
+    }
+  }, [graphOpen, vaultPath]);
+
+  // グラフパネル: リサイズドラッグ
+  const handleGraphResizeMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = graphPanelWidthRef.current;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const delta = startX - moveEvent.clientX;
+      const newWidth = Math.max(300, Math.min(800, startWidth + delta));
+      graphPanelWidthRef.current = newWidth;
+      setGraphPanelWidth(newWidth);
+    };
+    const onMouseUp = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  }, []);
+
+  // グラフ解析実行（進捗イベントを購読）
+  const runAnalysis = useCallback(async (paths: string[]) => {
+    if (paths.length === 0) return;
+    setGraphLoading(true);
+    setGraphError(null);
+    setGraphProgress(null);
+
+    const unlisten = await listen<{ current: number; total: number; file: string; step: string }>(
+      "graph:progress",
+      (e) => setGraphProgress(e.payload),
+    );
+
+    try {
+      const result = await invoke<GraphData>("analyze_files", { paths, threshold: graphThreshold });
+      setGraphData(result);
+    } catch (e) {
+      setGraphData(null);
+      setGraphError(String(e));
+    } finally {
+      unlisten();
+      setGraphProgress(null);
+      setGraphLoading(false);
+    }
+  }, [graphThreshold]);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contradictionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -113,6 +179,11 @@ function App() {
   const handleSelectFile = useCallback((path: string) =>
     openFileInPane(path, activePaneIdRef.current),
   [openFileInPane]);
+
+  // グラフパネル: ノードクリックでエディタに開く
+  const handleGraphNodeClick = useCallback((nodeId: string) => {
+    openFileInPane(nodeId, activePaneIdRef.current);
+  }, [openFileInPane]);
 
   // ---- diff / commit tabs -----------------------------------------------------
 
@@ -257,6 +328,16 @@ function App() {
   });
 
   const showRight = splitOpen && rightPane.tabs.length > 0;
+  const showGraph = graphOpen;
+
+  const currentDir = useMemo(() => {
+    if (!activeTab || activeTab.tabType !== "file") return null;
+    const p = activeTab.path;
+    const full = p.startsWith("/") || p.startsWith("~") ? p : `${vaultPath}/${p}`;
+    // dirname（末尾がファイル前提）
+    const dir = full.replace(/\/[^/]*$/, "");
+    return dir.length > 0 ? dir : null;
+  }, [activeTab, vaultPath]);
 
   return (
     <div className="app">
@@ -271,6 +352,7 @@ function App() {
           <button className={`header-btn ${splitOpen ? "active" : ""}`} onClick={() => setSplitOpen((v) => !v)} title="分割表示">◫</button>
           <button className={`header-btn ${gitOpen ? "active" : ""}`} onClick={() => setGitOpen((v) => !v)} title="Git">⎇</button>
           <button className={`header-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen((v) => !v)} title="AI Chat">✦</button>
+          <button className={`header-btn ${graphOpen ? "active" : ""}`} onClick={() => setGraphOpen((v) => !v)} title="Graph">⌁</button>
           <button className="header-btn" onClick={() => setMarginOpen((v) => !v)} title="Judgement Brain">◧</button>
         </div>
       </header>
@@ -341,6 +423,112 @@ function App() {
             onGenerate={generateText}
             onClear={clearMessages}
           />
+        )}
+        {showGraph && (
+          <div
+            style={{
+              width: graphPanelWidth,
+              flexShrink: 0,
+              borderLeft: "1px solid var(--border)",
+              background: "var(--bg-secondary)",
+              display: "flex",
+              flexDirection: "column",
+              height: "100%",
+              overflow: "hidden",
+              position: "relative",
+            }}
+          >
+            {/* リサイズハンドル */}
+            <div
+              onMouseDown={handleGraphResizeMouseDown}
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width: 4,
+                height: "100%",
+                cursor: "ew-resize",
+                zIndex: 10,
+                background: "transparent",
+              }}
+              title="ドラッグでパネル幅を調整"
+            />
+            <div
+              style={{
+                height: 40,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "0 12px",
+                borderBottom: "1px solid var(--border)",
+              }}
+            >
+              <div style={{ fontSize: 13, opacity: 0.9 }}>類似グラフ</div>
+              <button className="header-btn" onClick={() => { setGraphPaths(vaultPath ? [vaultPath] : []); setGraphData(null); setGraphError(null); }} title="クリア">
+                ⟲
+              </button>
+            </div>
+            <div style={{ padding: 12, display: "grid", gap: 12, overflow: "auto" }}>
+              <FileDropZone paths={graphPaths} onChange={(p) => { setGraphPaths(p); setGraphError(null); }} />
+              {currentDir && currentDir !== vaultPath && (
+                <button
+                  className="header-btn"
+                  onClick={() => { setGraphPaths([currentDir]); runAnalysis([currentDir]); }}
+                  disabled={graphLoading}
+                  title="現在表示しているノートのあるフォルダを再帰的に解析"
+                >
+                  現在のディレクトリで解析
+                </button>
+              )}
+              <Controls
+                threshold={graphThreshold}
+                onThresholdChange={setGraphThreshold}
+                loading={graphLoading}
+                disabled={graphPaths.length === 0}
+                onAnalyze={() => runAnalysis(graphPaths)}
+              />
+              {/* 進捗表示 */}
+              {graphLoading && (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, opacity: 0.85 }}>
+                    <span>{graphProgress?.step ?? "準備中..."}</span>
+                    {graphProgress && graphProgress.total > 0 && (
+                      <span>{graphProgress.current} / {graphProgress.total}</span>
+                    )}
+                  </div>
+                  <div style={{ height: 4, background: "var(--border)", borderRadius: 2, overflow: "hidden" }}>
+                    <div
+                      style={{
+                        height: "100%",
+                        background: "var(--accent, #7F77DD)",
+                        borderRadius: 2,
+                        width: graphProgress && graphProgress.total > 0
+                          ? `${(graphProgress.current / graphProgress.total) * 100}%`
+                          : "0%",
+                        transition: "width 0.15s ease",
+                      }}
+                    />
+                  </div>
+                  {graphProgress?.file && (
+                    <div style={{ fontSize: 11, opacity: 0.6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {graphProgress.file}
+                    </div>
+                  )}
+                </div>
+              )}
+              {graphError && (
+                <div style={{ fontSize: 12, color: "var(--danger)", whiteSpace: "pre-wrap" }}>
+                  {graphError}
+                </div>
+              )}
+              {graphData && (
+                <NetworkGraph
+                  data={graphData}
+                  onNodeClick={handleGraphNodeClick}
+                />
+              )}
+            </div>
+          </div>
         )}
         {marginOpen && (
           <MarginPanel

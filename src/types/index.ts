@@ -67,3 +67,20 @@ export interface GitCommit {
   timestamp: number;
   refs: string;
 }
+
+export interface GraphNodeData {
+  id: string;
+  label: string;
+  keywords: string[];
+}
+
+export interface GraphEdgeData {
+  source: string;
+  target: string;
+  similarity: number;
+}
+
+export interface GraphData {
+  nodes: GraphNodeData[];
+  edges: GraphEdgeData[];
+}

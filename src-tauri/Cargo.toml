@@ -39,6 +39,7 @@ candle-nn = { git = "https://github.com/liverHawk/candle.git", branch = "main" }
 candle-transformers = { git = "https://github.com/liverHawk/candle.git", branch = "main" }
 tokenizers = "0.21"
 hf-hub = "0.4"
+ort = "2.0.0-rc.12"
 
 [features]
 default = []

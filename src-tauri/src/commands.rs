@@ -4,6 +4,7 @@ use crate::AppState;
 use crate::config::Config;
 use crate::database::ActivityLog;
 use crate::vault::{FileEntry, NoteContent};
+use walkdir::WalkDir;
 
 #[derive(Serialize, Deserialize)]
 pub struct MarginAnnotation {
@@ -27,6 +28,207 @@ pub struct CommitInfo {
     pub hash: String,
     pub message: String,
     pub timestamp: i64,
+}
+
+#[derive(Clone, Serialize)]
+pub struct GraphProgressPayload {
+    pub current: usize,
+    pub total: usize,
+    pub file: String,
+    pub step: String,
+}
+
+#[tauri::command]
+pub async fn analyze_files(
+    paths: Vec<String>,
+    threshold: f32,
+    app: tauri::AppHandle,
+) -> Result<crate::similarity::GraphData, String> {
+    if paths.is_empty() {
+        return Err("ファイルが選択されていません".to_string());
+    }
+
+    let (model_path, tokenizer_path) = crate::embedder::get_bundled_embedding_paths(&app)?;
+    if !model_path.exists() || !tokenizer_path.exists() {
+        return Err(format!(
+            "埋め込みモデルが見つかりません。\n必要ファイル:\n- {}\n- {}\n\n対処:\n- dev の場合: `src-tauri/models/` に配置してください\n- release の場合: `bundle.resources` に `models/` が同梱されているか確認してください",
+            model_path.to_string_lossy(),
+            tokenizer_path.to_string_lossy()
+        ));
+    }
+
+    let mut embedder = crate::embedder::Embedder::new(
+        &model_path.to_string_lossy(),
+        &tokenizer_path.to_string_lossy(),
+    )?;
+
+    let expanded = expand_paths_recursively(&paths);
+    if expanded.is_empty() {
+        return Err("解析対象が見つかりません（対応拡張子: txt/md/pdf/py/rs/ts/js）".to_string());
+    }
+
+    let total = expanded.len();
+    let _ = app.emit("graph:progress", GraphProgressPayload {
+        current: 0,
+        total,
+        file: String::new(),
+        step: format!("{}件のファイルを検出", total),
+    });
+
+    let mut ok_paths: Vec<String> = vec![];
+    let mut ok_keywords: Vec<Vec<String>> = vec![];
+    let mut embeddings: Vec<Vec<f32>> = vec![];
+
+    for (i, p) in expanded.into_iter().enumerate() {
+        let file_name = std::path::Path::new(&p)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(&p)
+            .to_string();
+
+        let _ = app.emit("graph:progress", GraphProgressPayload {
+            current: i + 1,
+            total,
+            file: file_name,
+            step: "埋め込み生成中".to_string(),
+        });
+
+        let extracted = match crate::extractor::extract_text(&p, 1500) {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        let keywords = extract_keywords(&extracted, 8);
+        let emb = match embedder.embed(None, &extracted) {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+        ok_paths.push(p);
+        ok_keywords.push(keywords);
+        embeddings.push(emb);
+    }
+
+    if ok_paths.len() < 2 {
+        return Err("解析可能なファイルが2件以上必要です".to_string());
+    }
+
+    let _ = app.emit("graph:progress", GraphProgressPayload {
+        current: total,
+        total,
+        file: String::new(),
+        step: "グラフ構築中".to_string(),
+    });
+
+    Ok(crate::similarity::build_graph(&ok_paths, &ok_keywords, &embeddings, threshold))
+}
+
+fn expand_paths_recursively(paths: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for p in paths {
+        let path = std::path::Path::new(p);
+        if path.is_dir() {
+            for entry in WalkDir::new(path)
+                .follow_links(false)
+                .into_iter()
+                .filter_map(|e| e.ok())
+            {
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                let fp = entry.path();
+                if is_supported_graph_file(fp) {
+                    out.push(fp.to_string_lossy().to_string());
+                }
+            }
+        } else if path.is_file() && is_supported_graph_file(path) {
+            out.push(p.clone());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// テキストから頻出語を抽出して返す（日英対応、ストップワード除去）
+fn extract_keywords(text: &str, top_n: usize) -> Vec<String> {
+    use std::collections::HashMap;
+
+    let en_stop: std::collections::HashSet<&str> = [
+        "the","a","an","is","in","on","at","to","for","of","and","or","but",
+        "with","by","from","this","that","it","be","was","are","as","not",
+        "have","has","can","will","we","i","you","he","she","they","do","did",
+        "does","had","its","which","about","than","then","when","where","who",
+        "how","what","also","more","into","some","such","been","would","could",
+        "there","their","here","just","all","one","may","new","use","used",
+        "each","any","only","both","very","so","if","no","up","our","out",
+        "get","see","make","like","time","two","way","now","even","most",
+        "other","than","first","same","long","little","know","place","years",
+    ].iter().copied().collect();
+
+    let ja_stop: std::collections::HashSet<&str> = [
+        "の","に","は","を","た","が","で","て","と","し","れ","さ","ある",
+        "いる","する","から","な","こと","また","この","その","それ","これ",
+        "です","ます","した","して","など","ため","ない","よう","もの","として",
+        "について","という","ので","では","には","まで","より","ここ","そこ",
+        "ただ","しかし","また","さらに","なお","また","ただし","なぜ","どの",
+        "ように","なる","いう","れる","られ","によって","において","に対して",
+        "ながら","てい","てき","てし","てあ","てお","てく","てな","てみ",
+    ].iter().copied().collect();
+
+    fn is_cjk(c: char) -> bool {
+        matches!(c,
+            '\u{3041}'..='\u{9FFF}' |  // Hiragana, Katakana, CJK Unified
+            '\u{F900}'..='\u{FAFF}'    // CJK Compatibility
+        )
+    }
+
+    let mut freq: HashMap<String, usize> = HashMap::new();
+    let chars: Vec<char> = text.chars().collect();
+    let len = chars.len();
+    let mut i = 0;
+
+    while i < len {
+        if is_cjk(chars[i]) {
+            // CJK の連続を bigram/trigram で切る
+            let start = i;
+            while i < len && is_cjk(chars[i]) { i += 1; }
+            let run = &chars[start..i];
+            let run_len = run.len();
+            for j in 0..run_len.saturating_sub(1) {
+                let s: String = run[j..j+2].iter().collect();
+                if !ja_stop.contains(s.as_str()) && run_len >= 2 {
+                    *freq.entry(s).or_insert(0) += 1;
+                }
+            }
+            for j in 0..run_len.saturating_sub(2) {
+                let s: String = run[j..j+3].iter().collect();
+                if !ja_stop.contains(s.as_str()) {
+                    *freq.entry(s).or_insert(0) += 1;
+                }
+            }
+        } else if chars[i].is_ascii_alphabetic() {
+            let start = i;
+            while i < len && chars[i].is_ascii_alphabetic() { i += 1; }
+            let word: String = chars[start..i].iter().collect::<String>().to_lowercase();
+            if word.len() >= 5 && !en_stop.contains(word.as_str()) {
+                *freq.entry(word).or_insert(0) += 1;
+            }
+        } else {
+            i += 1;
+        }
+    }
+
+    let mut entries: Vec<_> = freq.into_iter().filter(|(_, c)| *c >= 2).collect();
+    entries.sort_by(|a, b| b.1.cmp(&a.1));
+    entries.into_iter().take(top_n).map(|(w, _)| w).collect()
+}
+
+fn is_supported_graph_file(path: &std::path::Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(ext.as_str(), "txt" | "md" | "pdf" | "py" | "rs" | "ts" | "js")
 }
 
 #[tauri::command]

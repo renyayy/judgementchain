@@ -33,7 +33,12 @@
       "app",
       "dmg"
     ],
-    "resources": ["models/gemma-3-1b-it-q4_0.gguf"],
+    "resources": [
+      "models/gemma-3-1b-it-q4_0.gguf",
+      "models/model_q4.onnx",
+      "models/model_q4.onnx_data",
+      "models/tokenizer.json"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

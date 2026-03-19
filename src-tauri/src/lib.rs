@@ -6,6 +6,9 @@ mod git;
 mod watcher;
 mod ai;
 mod bibtex;
+mod extractor;
+mod embedder;
+mod similarity;
 
 use std::sync::{Arc, Mutex, RwLock};
 use config::Config;
@@ -47,6 +50,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::analyze_files,
             commands::open_file,
             commands::save_file,
             commands::list_files,

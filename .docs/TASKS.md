@@ -72,6 +72,15 @@
 | T-306 | done    | nomos-editor-frontend | Margin Annotation（📄📊）の表示                  | `.kiro/specs/nomos-editor/design.md`                                              | `get_margin_annotations`に📄・📊を追加。`generate_weekly_summary`コマンドでGemma生成・キャッシュ。MarginPanelで色付き表示 |
 
 
+### Phase 2/3 – ファイル類似グラフ（Embedding可視化）
+
+
+| ID    | Status | Feature               | Task                                             | Spec link                                                  | Done条件（最小）                                                                 |
+| ----- | ------ | --------------------- | ------------------------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| T-401 | next   | nomos-editor-backend  | ファイル類似グラフ用 `analyze_files` コマンド実装（抽出→ONNX埋め込み→GraphData生成） | `.kiro/specs/nomos-editor/graphical.md` / `design.md`      | 複数ファイルパスとthresholdを受け取り、nodes/edgesを含むGraphData JSONを返す |
+| T-402 | next   | nomos-editor-frontend | グラフ可視化パネル（Cytoscape.js）を既存UIに統合                    | `.kiro/specs/nomos-editor/graphical.md`                    | フロントからファイル選択→invokeで類似グラフを描画し、ノード・エッジ操作が行える       |
+
+
 ---
 
 ## ルール（運用）
