@@ -81,10 +81,26 @@ impl Database {
                 checked_at INTEGER NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS file_keywords (
+                file_path TEXT NOT NULL UNIQUE,
+                keywords TEXT NOT NULL,
+                content_hash TEXT NOT NULL,
+                extracted_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS grouping_cache (
+                vault_path TEXT NOT NULL UNIQUE,
+                tree_json TEXT NOT NULL,
+                built_at INTEGER NOT NULL,
+                file_count INTEGER NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_wikilinks_source ON wikilinks(source);
             CREATE INDEX IF NOT EXISTS idx_wikilinks_target ON wikilinks(target);
             CREATE INDEX IF NOT EXISTS idx_activity_log_file ON activity_log(file_path);
             CREATE INDEX IF NOT EXISTS idx_note_embeddings_path ON note_embeddings(file_path);
+            CREATE INDEX IF NOT EXISTS idx_file_keywords_path ON file_keywords(file_path);
+            CREATE INDEX IF NOT EXISTS idx_grouping_cache_vault ON grouping_cache(vault_path);
         ")?;
         Ok(())
     }
@@ -282,6 +298,122 @@ impl Database {
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(e) => Err(format!("Failed to get weekly summary: {}", e)),
         }
+    }
+
+    // ─── キーワード ───────────────────────────────────────────────────────────
+
+    /// ファイルのキーワードを保存（ハッシュ付き）
+    pub fn store_file_keywords(&self, file_path: &str, keywords: &[String], content_hash: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Utc::now().timestamp();
+        let keywords_json = serde_json::to_string(keywords)
+            .map_err(|e| format!("JSON serialize error: {}", e))?;
+        conn.execute(
+            "INSERT OR REPLACE INTO file_keywords (file_path, keywords, content_hash, extracted_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![file_path, keywords_json, content_hash, now],
+        ).map_err(|e| format!("Failed to store file keywords: {}", e))?;
+        Ok(())
+    }
+
+    /// ファイルのキャッシュ済みキーワードを返す。
+    /// expected_hash が指定されてハッシュ不一致の場合は None（キャッシュミス）。
+    pub fn get_cached_keywords(&self, file_path: &str, expected_hash: Option<&str>) -> Result<Option<Vec<String>>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let result = conn.query_row(
+            "SELECT keywords, content_hash FROM file_keywords WHERE file_path = ?1",
+            params![file_path],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        );
+        match result {
+            Ok((keywords_json, stored_hash)) => {
+                if let Some(expected) = expected_hash {
+                    if stored_hash != expected {
+                        return Ok(None); // ハッシュ不一致: キャッシュミス
+                    }
+                }
+                let keywords: Vec<String> = serde_json::from_str(&keywords_json)
+                    .map_err(|e| format!("JSON parse error: {}", e))?;
+                Ok(Some(keywords))
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(format!("Failed to get file keywords: {}", e)),
+        }
+    }
+
+    /// Vault内の全ファイルキーワードを取得する。
+    pub fn get_all_file_keywords(&self, vault_path: &str) -> Result<Vec<crate::keywords::FileKeywords>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn.prepare(
+            "SELECT file_path, keywords, content_hash, extracted_at FROM file_keywords
+             WHERE file_path LIKE ?1 || '%'"
+        ).map_err(|e| format!("Failed to prepare statement: {}", e))?;
+
+        let rows = stmt.query_map(params![vault_path], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+            ))
+        }).map_err(|e| format!("Failed to query file keywords: {}", e))?
+        .filter_map(|r| r.ok())
+        .filter_map(|(file_path, keywords_json, content_hash, extracted_at)| {
+            serde_json::from_str::<Vec<String>>(&keywords_json).ok().map(|keywords| {
+                crate::keywords::FileKeywords { file_path, keywords, content_hash, extracted_at }
+            })
+        })
+        .collect();
+        Ok(rows)
+    }
+
+    // ─── グルーピングキャッシュ ─────────────────────────────────────────────
+
+    /// グルーピングツリーをキャッシュに保存する。
+    pub fn store_grouping_cache(&self, vault_path: &str, tree: &crate::keywords::GroupingTree) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Utc::now().timestamp();
+        let tree_json = serde_json::to_string(tree)
+            .map_err(|e| format!("JSON serialize error: {}", e))?;
+        conn.execute(
+            "INSERT OR REPLACE INTO grouping_cache (vault_path, tree_json, built_at, file_count)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![vault_path, tree_json, now, tree.total_files as i64],
+        ).map_err(|e| format!("Failed to store grouping cache: {}", e))?;
+        Ok(())
+    }
+
+    /// キャッシュ済みグルーピングツリーを返す。
+    /// expected_file_count が違う場合は None（キャッシュミス）。
+    pub fn get_grouping_cache(&self, vault_path: &str, expected_file_count: usize) -> Result<Option<crate::keywords::GroupingTree>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let result = conn.query_row(
+            "SELECT tree_json, file_count FROM grouping_cache WHERE vault_path = ?1",
+            params![vault_path],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+        );
+        match result {
+            Ok((tree_json, file_count)) => {
+                if file_count as usize != expected_file_count {
+                    return Ok(None); // ファイル数が変化: キャッシュミス
+                }
+                let tree: crate::keywords::GroupingTree = serde_json::from_str(&tree_json)
+                    .map_err(|e| format!("JSON parse error: {}", e))?;
+                Ok(Some(tree))
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(format!("Failed to get grouping cache: {}", e)),
+        }
+    }
+
+    /// グルーピングキャッシュを無効化する。
+    pub fn invalidate_grouping_cache(&self, vault_path: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        conn.execute(
+            "DELETE FROM grouping_cache WHERE vault_path = ?1",
+            params![vault_path],
+        ).map_err(|e| format!("Failed to invalidate grouping cache: {}", e))?;
+        Ok(())
     }
 
     /// 今週の活動ログを集計（ファイルごとのアクセス回数）

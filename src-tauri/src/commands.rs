@@ -774,11 +774,181 @@ pub async fn get_history(path: String, limit: Option<usize>, state: State<'_, Ap
     Ok(vec![])
 }
 
-/// バンドルされたモデルファイルのパスを返す
+// ─── キーワード抽出・グルーピング ─────────────────────────────────────────────
+
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+pub struct KeywordProgress {
+    pub current_file: String,
+    pub completed: usize,
+    pub total: usize,
+    pub keywords: Vec<String>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+pub struct KeywordExtractionDone {
+    pub total_extracted: usize,
+    pub total_skipped: usize,
+}
+
+/// Vault内の全 .md ファイルからキーワードを抽出する。
+/// 進捗を "keyword-progress" イベントでストリーミング送信し、
+/// 完了後に "keyword-extraction-done" イベントを送信する。
 #[tauri::command]
-pub async fn get_model_path(app: tauri::AppHandle) -> Result<String, String> {
-    // config はフロント側から取得できるが、ここでは「バンドル or デフォルト」の解決結果を返す
-    let path = crate::ai::resolve_model_path(&app, None)?;
+pub async fn extract_keywords(
+    vault_path: String,
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    // モデル未ロード時はエラー
+    {
+        let guard = state.candle.lock().map_err(|e| format!("Lock error: {}", e))?;
+        if guard.is_none() {
+            return Err("モデル未ロード。先に load_model を呼んでください".to_string());
+        }
+    }
+
+    // .md ファイルを収集
+    let md_files = crate::keywords::collect_md_files(&vault_path);
+    let total = md_files.len();
+    if total == 0 {
+        let _ = app.emit("keyword-extraction-done", KeywordExtractionDone {
+            total_extracted: 0,
+            total_skipped: 0,
+        });
+        return Ok(());
+    }
+
+    let candle_arc = std::sync::Arc::clone(&state.candle);
+    let db = std::sync::Arc::clone(&state.db);
+
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let mut guard = candle_arc.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let candle = guard.as_mut().ok_or("モデル未ロード")?;
+
+        let mut extracted = 0usize;
+        let mut skipped = 0usize;
+
+        for (i, file_path) in md_files.iter().enumerate() {
+            let path_str = file_path.to_string_lossy().to_string();
+            let file_name = file_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&path_str)
+                .to_string();
+
+            // ファイル内容とハッシュを取得
+            let content = match std::fs::read_to_string(file_path) {
+                Ok(c) => c,
+                Err(_) => {
+                    skipped += 1;
+                    continue;
+                }
+            };
+            let content_hash = crate::vault::compute_content_hash(&content);
+
+            // キャッシュヒットならスキップ
+            if let Ok(Some(cached_kw)) = db.get_cached_keywords(&path_str, Some(&content_hash)) {
+                skipped += 1;
+                let _ = app.emit("keyword-progress", KeywordProgress {
+                    current_file: file_name,
+                    completed: i + 1,
+                    total,
+                    keywords: cached_kw,
+                });
+                continue;
+            }
+
+            // Gemmaでキーワード抽出
+            let prompt = crate::keywords::build_keyword_extraction_prompt(&content);
+            let response = candle.generate(&prompt, 64, |_| {}).unwrap_or_default();
+            let keywords = crate::keywords::parse_keyword_response(&response);
+
+            // DBに保存
+            let _ = db.store_file_keywords(&path_str, &keywords, &content_hash);
+            // グルーピングキャッシュを無効化
+            let _ = db.invalidate_grouping_cache(&vault_path);
+
+            extracted += 1;
+            let _ = app.emit("keyword-progress", KeywordProgress {
+                current_file: file_name,
+                completed: i + 1,
+                total,
+                keywords: keywords.clone(),
+            });
+        }
+
+        let _ = app.emit("keyword-extraction-done", KeywordExtractionDone {
+            total_extracted: extracted,
+            total_skipped: skipped,
+        });
+
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("タスクエラー: {}", e))??;
+
+    Ok(())
+}
+
+/// グルーピングツリーを返す。キャッシュがあれば利用し、なければGemmaでビルドする。
+#[tauri::command]
+pub async fn get_grouping_tree(
+    vault_path: String,
+    state: State<'_, AppState>,
+) -> Result<crate::keywords::GroupingTree, String> {
+    // 現在のファイル数を確認
+    let md_files = crate::keywords::collect_md_files(&vault_path);
+    let file_count = md_files.len();
+
+    // キャッシュを確認
+    if let Ok(Some(cached_tree)) = state.db.get_grouping_cache(&vault_path, file_count) {
+        return Ok(cached_tree);
+    }
+
+    // DBからキーワードを取得
+    let file_keywords = state.db.get_all_file_keywords(&vault_path)?;
+    if file_keywords.is_empty() {
+        return Err("キーワードが抽出されていません。先に extract_keywords を実行してください".to_string());
+    }
+
+    let candle_arc = std::sync::Arc::clone(&state.candle);
+    let db = std::sync::Arc::clone(&state.db);
+    let vault_path_clone = vault_path.clone();
+
+    let tree = tokio::task::spawn_blocking(move || -> Result<crate::keywords::GroupingTree, String> {
+        let mut guard = candle_arc.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let candle = guard.as_mut().ok_or("モデル未ロード。先に load_model を呼んでください")?;
+
+        let tree = crate::keywords::build_grouping_tree(file_keywords, candle);
+        db.store_grouping_cache(&vault_path_clone, &tree)?;
+        Ok(tree)
+    })
+    .await
+    .map_err(|e| format!("タスクエラー: {}", e))??;
+
+    Ok(tree)
+}
+
+/// ファイルのキャッシュ済みキーワードを返す（キャッシュなしは空配列）。
+#[tauri::command]
+pub async fn get_file_keywords(
+    file_path: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<String>, String> {
+    match state.db.get_cached_keywords(&file_path, None)? {
+        Some(kw) => Ok(kw),
+        None => Ok(vec![]),
+    }
+}
+
+/// 設定済みパス or バンドルモデルのパスを解決して返す
+#[tauri::command]
+pub async fn get_model_path(state: State<'_, AppState>, app: tauri::AppHandle) -> Result<String, String> {
+    let configured = {
+        let config = state.config.read().map_err(|e| format!("Config lock error: {}", e))?;
+        config.ai.model_path.clone()
+    };
+    let path = crate::ai::resolve_model_path(&app, Some(&configured))?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -818,6 +988,14 @@ pub async fn load_model(
     .await
     .map_err(|e| format!("タスクエラー: {}", e))??;
 
+    Ok(())
+}
+
+/// Candle モデルをメモリから解放する。
+#[tauri::command]
+pub async fn unload_model(state: State<'_, AppState>) -> Result<(), String> {
+    let mut guard = state.candle.lock().map_err(|e| format!("ロックエラー: {}", e))?;
+    *guard = None;
     Ok(())
 }
 

@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import type { ModelStatus, Message } from "../hooks/useAI";
 
 interface AiChatPanelProps {
   modelStatus: ModelStatus;
   messages: Message[];
   isGenerating: boolean;
+  modelPath: string;
+  onUpdateModelPath: (path: string) => void;
   onLoadModel: () => void;
   onGenerate: (prompt: string) => void;
   onClear: () => void;
@@ -14,6 +17,8 @@ export function AiChatPanel({
   modelStatus,
   messages,
   isGenerating,
+  modelPath,
+  onUpdateModelPath,
   onLoadModel,
   onGenerate,
   onClear,
@@ -88,8 +93,29 @@ export function AiChatPanel({
           <p className="ai-load-desc">
             {modelStatus === "error"
               ? "モデルの読み込みに失敗しました。"
-              : "Gemma モデルをメモリに読み込みます。"}
+              : "GGUFモデルを選択してロードします。"}
           </p>
+          <div className="ai-model-path-row">
+            <input
+              className="ai-model-path-input"
+              type="text"
+              value={modelPath}
+              onChange={(e) => onUpdateModelPath(e.target.value)}
+              placeholder="モデルファイルのパス (.gguf)"
+            />
+            <button
+              className="ai-browse-btn"
+              onClick={async () => {
+                const selected = await open({
+                  multiple: false,
+                  filters: [{ name: "GGUF", extensions: ["gguf"] }],
+                });
+                if (selected) onUpdateModelPath(selected as string);
+              }}
+            >
+              選択
+            </button>
+          </div>
           <button className="ai-load-btn" onClick={onLoadModel}>
             モデルをロード
           </button>

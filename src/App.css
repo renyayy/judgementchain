@@ -1342,6 +1342,35 @@ body.resizing * {
 }
 .ai-load-btn:hover { opacity: 0.85; }
 
+.ai-model-path-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ai-model-path-input {
+  flex: 1;
+  font-size: 11px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.ai-browse-btn {
+  font-size: 11px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ai-browse-btn:hover { background: var(--bg-hover); }
+
 .ai-loading-spinner {
   width: 20px;
   height: 20px;

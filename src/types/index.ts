@@ -33,6 +33,39 @@ export interface Config {
   };
 }
 
+// ─── キーワードグラフ ──────────────────────────────────────────────────────────
+
+export interface KeywordProgress {
+  current_file: string;
+  completed: number;
+  total: number;
+  keywords: string[];
+}
+
+export interface KeywordExtractionDone {
+  total_extracted: number;
+  total_skipped: number;
+}
+
+export type GraphNodeType = "file" | "group";
+
+export interface GraphNode {
+  id: string;
+  node_type: GraphNodeType;
+  label: string;
+  keywords: string[];
+  children: string[];
+  file_path?: string;
+  merge_level: number;
+}
+
+export interface GroupingTree {
+  nodes: GraphNode[];
+  root_ids: string[];
+  total_files: number;
+  built_at: number;
+}
+
 export type EditorTabType = "file" | "diff" | "commit";
 
 export interface EditorTab {

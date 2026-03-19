@@ -14,7 +14,26 @@ export function useAI() {
   const [modelStatus, setModelStatus] = useState<ModelStatus>("idle");
   const [messages, setMessages] = useState<Message[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [modelPath, setModelPathState] = useState<string>("");
   const unlistenRef = useRef<UnlistenFn | null>(null);
+
+  // 起動時: config からモデルパスだけ読み込む（ロードはしない）
+  useEffect(() => {
+    invoke<{ ai: { model_path: string } }>("get_config").then((cfg) => {
+      setModelPathState(cfg.ai.model_path ?? "");
+    });
+  }, []);
+
+  const updateModelPath = useCallback(async (path: string) => {
+    setModelPathState(path);
+    try {
+      const cfg = await invoke<Record<string, unknown>>("get_config");
+      const ai = cfg.ai as Record<string, unknown>;
+      await invoke("update_config", { config: { ...cfg, ai: { ...ai, model_path: path } } });
+    } catch (e) {
+      notify(`モデルパスの保存に失敗しました: ${e}`, "error");
+    }
+  }, []);
 
   // llm-token イベントをリッスン（マウント時）
   useEffect(() => {
@@ -90,7 +109,17 @@ export function useAI() {
     [isGenerating, modelStatus]
   );
 
+  const unloadModel = useCallback(async () => {
+    if (modelStatus !== "ready") return;
+    try {
+      await invoke("unload_model");
+      setModelStatus("idle");
+    } catch (e) {
+      console.error("unload_model error:", e);
+    }
+  }, [modelStatus]);
+
   const clearMessages = useCallback(() => setMessages([]), []);
 
-  return { modelStatus, messages, isGenerating, loadModel, generateText, clearMessages };
+  return { modelStatus, messages, isGenerating, modelPath, updateModelPath, loadModel, unloadModel, generateText, clearMessages };
 }

@@ -8,10 +8,12 @@ import { MarginPanel } from "./components/MarginPanel";
 import { GitPanel } from "./components/GitPanel";
 import { NotificationContainer } from "./components/NotificationContainer";
 import { AiChatPanel } from "./components/AiChatPanel";
+import { KeywordGraphPanel } from "./components/KeywordGraphPanel";
 import { useVault } from "./hooks/useVault";
 import { useAppMenu } from "./hooks/useAppMenu";
 import { useGit } from "./hooks/useGit";
 import { useAI } from "./hooks/useAI";
+import { useKeywordGraph } from "./hooks/useKeywordGraph";
 import { isViewableFile } from "./components/FileViewer";
 import type { EditorTab, MarginAnnotation } from "./types";
 import "./App.css";
@@ -33,10 +35,12 @@ function App() {
   const [marginOpen, setMarginOpen] = useState(true);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
   const [vaultName, setVaultName] = useState("");
   const [vaultPath, setVaultPath] = useState("");
 
-  const { modelStatus, messages, isGenerating, loadModel, generateText, clearMessages } = useAI();
+  const { modelStatus, messages, isGenerating, modelPath, updateModelPath, loadModel, unloadModel, generateText, clearMessages } = useAI();
+  const { status: graphStatus, progress: graphProgress, tree: graphTree, extractKeywords, loadExistingTree } = useKeywordGraph(vaultPath, unloadModel);
   const { status: gitStatus, commits: gitCommits, refresh: refreshGit, stage: gitStage, unstage: gitUnstage, commit: gitCommit, initRepo: gitInit } = useGit();
   const [folderExpandSignal, setFolderExpandSignal] = useState<boolean | null>(null);
 
@@ -271,6 +275,7 @@ function App() {
           <button className={`header-btn ${splitOpen ? "active" : ""}`} onClick={() => setSplitOpen((v) => !v)} title="分割表示">◫</button>
           <button className={`header-btn ${gitOpen ? "active" : ""}`} onClick={() => setGitOpen((v) => !v)} title="Git">⎇</button>
           <button className={`header-btn ${aiOpen ? "active" : ""}`} onClick={() => setAiOpen((v) => !v)} title="AI Chat">✦</button>
+          <button className={`header-btn ${graphOpen ? "active" : ""}`} onClick={() => setGraphOpen((v) => !v)} title="キーワードグラフ">🕸</button>
           <button className="header-btn" onClick={() => setMarginOpen((v) => !v)} title="Judgement Brain">◧</button>
         </div>
       </header>
@@ -337,9 +342,23 @@ function App() {
             modelStatus={modelStatus}
             messages={messages}
             isGenerating={isGenerating}
+            modelPath={modelPath}
+            onUpdateModelPath={updateModelPath}
             onLoadModel={loadModel}
             onGenerate={generateText}
             onClear={clearMessages}
+          />
+        )}
+        {graphOpen && (
+          <KeywordGraphPanel
+            vaultPath={vaultPath}
+            status={graphStatus}
+            progress={graphProgress}
+            tree={graphTree}
+            modelStatus={modelStatus}
+            onExtract={extractKeywords}
+            onLoad={loadExistingTree}
+            onLoadModel={loadModel}
           />
         )}
         {marginOpen && (

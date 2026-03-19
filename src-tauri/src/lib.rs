@@ -6,6 +6,7 @@ mod git;
 mod watcher;
 mod ai;
 mod bibtex;
+mod keywords;
 
 use std::sync::{Arc, Mutex, RwLock};
 use config::Config;
@@ -76,10 +77,14 @@ pub fn run() {
             commands::get_similar_notes_for_margin,
             commands::get_model_path,
             commands::load_model,
+            commands::unload_model,
             commands::generate_text,
             commands::detect_contradictions,
             commands::get_weekly_summary,
             commands::generate_weekly_summary,
+            commands::extract_keywords,
+            commands::get_grouping_tree,
+            commands::get_file_keywords,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
